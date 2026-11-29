@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261127185026">
+<meta name="spms-build" content="20261129144425">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -3083,17 +3083,19 @@ async function wsAddPart(d) {
   const me = mustRole('WS'), a = wsAddCheck(d), now = Date.now(), id = newId('WSA'), hub = HUBS.includes(accHub(me)) ? accHub(me) : MAIN_HUB, cust = a.dest === 'customer';
   const doc = { id, type: 'wsadd', dest: a.dest, pn: a.pn, desc: a.name, qty: a.qty, unit: +part(a.pn).price || 0, hub, techId: '', techName: '', byName: me.name, byId: me.id || '',
     src: { from: a.from, note: a.note }, ret: { type: 'defective', pn: a.pn, sn: a.sn, qty: a.qty, name: a.name, wsAdd: true },
-    /* a customer's part: no approval, straight into this person's repairs (repair not started yet) */
-    status: cust ? 'REPAIRING' : 'TL', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
+    /* every part the Workshop adds waits for the Workshop Team Leader first, a customer's part too (Mohamed, 29 Nov 2026;
+       before, a customer's part went straight into this person's repairs) */
+    status: 'TL', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
     history: [{ at: now, by: me.name, byId: me.id || '', role: ROLE.WS, action: cust ? 'Customer part added to the Workshop' : 'Part added to the Workshop', note: `${a.sn ? 'SN ' + a.sn : '× ' + a.qty} · ${cust ? 'customer: ' + a.customer + (a.ref ? ' · ref ' + a.ref : '') : 'from: ' + a.from}${a.note ? ' · ' + a.note : ''}` }] };
-  if (cust) Object.assign(doc, { customer: a.customer, custRef: a.ref, ws: { inAt: now, by: me.name, byId: me.id || '' } });
+  if (cust) Object.assign(doc, { customer: a.customer, custRef: a.ref });   /* the Workshop person who accepts it after the approval repairs it */
   await saveJob(doc);
   log({ t: 'Added to the Workshop', pn: a.pn, sn: a.sn, qty: a.qty, from: a.from, to: 'Workshop', ref: id, note: a.note });
   return doc;
 }
 /* a part the Workshop added (type 'wsadd', status 'TL'): only the Workshop Team Leader approves or rejects it (Mohamed,
-   25 Nov 2026; before, the Team Leader did). Approved, the Workshop accepts it and repairs it like any other part. The
-   decision stays in j.tl, as before, so the reports and the Excel read it the same way. */
+   25 Nov 2026; before, the Team Leader did), a customer's part too (29 Nov 2026). Approved, the Workshop accepts it and
+   repairs it like any other part (a customer's part then goes to Stock, to go back to the customer). Rejected, the
+   request closes. The decision stays in j.tl, as before, so the reports and the Excel read it the same way. */
 async function wslDecide(id, d) {
   return jobStep(id, 'TL', 'WS', async (j, me) => {
     if (!isWsLead(me)) throw E('Only the Workshop Team Leader can approve or reject a Workshop part.');
@@ -3903,7 +3905,7 @@ function steps(j) {
   if (j.type === 'hubrep') return [['Refill raised', true], ['Sent by the Muscat Main Hub', !!j.dispatch]].concat(dc, [['Arrived at ' + (HUB_NAME[j.to] || j.to), j.status === 'CLOSED']]);
   if (j.type === 'ret') return [['Sent back by the engineer', true], ['Received at ' + (HUB_NAME[j.hub] || j.hub), j.status === 'CLOSED']];
   if (isSvc(j)) return [['Chargeable case sent', true], ['Team Leader approved', !!j.tl && !j.tl.rejected], ['Received by the Service Coordinator', j.status === 'CLOSED' && !!j.sc]];
-  if (isCustPart(j)) return [['Added by the Workshop', true], ['Workshop repair done', !!w.doneAt], ['Sent to the customer', j.status === 'CLOSED' && !!j.toCust]];
+  if (isCustPart(j)) return [['Added by the Workshop', true]].concat(w.inAt && !j.tl ? [] : [['Workshop Team Leader approved', !!j.tl && !j.tl.rejected], ['Workshop accepted', !!w.inAt]], [['Workshop repair done', !!w.doneAt], ['Sent to the customer', j.status === 'CLOSED' && !!j.toCust]]);   /* added before 29 Nov 2026: no approval */
   if (j.type === 'wsadd') return [['Added by the Workshop', true], [j.tl && !j.tl.wsl ? 'Team Leader approved' : 'Workshop Team Leader approved', !!j.tl && !j.tl.rejected], ['Workshop accepted', !!w.inAt], ['Repaired', w.outcome === 'Repaired'], ['Closed', j.status === 'CLOSED']];
   const tail = r.noReturn ? [['No return · left with the customer', true], ['Closed', j.status === 'CLOSED']]   /* cash charge: the part stayed on site (17 Nov 2026) */
     : [['Return sent', !!r.shippedAt], ['Return received at Stock', !!r.hubAt], ['Workshop accepted', !!w.inAt], ['Repaired', w.outcome === 'Repaired'], ['Closed', j.status === 'CLOSED']];
@@ -4507,7 +4509,7 @@ function actionForm(j, me, d) {
     case 'TL': {
       if (j.type === 'wsadd') {   /* a part the Workshop added to repair (16 Nov 2026) */
         if (!d.mode) d.mode = 'approve'; const src = j.src || {};
-        return { form: box(`<div class="infobox">${ic('wrench', 'sm')}<span>${esc(j.byName || 'The Workshop')} added <b class="mono">${esc(j.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || j.qty)}</b> (${esc(j.desc || '')}) to repair. From: <b>${esc(src.from || '')}</b>${src.note ? ' · ' + esc(src.note) : ''}. After you approve, the Workshop repairs it: a repaired part goes back to Stock, one that can’t be repaired goes to the scrap pool.</span></div>
+        return { form: box(`<div class="infobox">${ic('wrench', 'sm')}<span>${esc(j.byName || 'The Workshop')} added <b class="mono">${esc(j.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || j.qty)}</b> (${esc(j.desc || '')}) to repair. ${isCustPart(j) ? `Customer: <b>${esc(j.customer || '')}</b>${j.custRef ? ' · ref ' + esc(j.custRef) : ''}` : `From: <b>${esc(src.from || '')}</b>`}${src.note ? ' · ' + esc(src.note) : ''}. ${isCustPart(j) ? 'After you approve, the Workshop repairs it. Repaired or not, it goes to Stock, who sends it back to the customer.' : 'After you approve, the Workshop repairs it: a repaired part goes back to Stock, one that can’t be repaired goes to the scrap pool.'}</span></div>
           ${segBtns(d, 'mode', [['approve', 'Approve'], ['reject', 'Reject']])}${area(d, 'remarks', d.mode === 'reject' ? 'Why are you rejecting it? *' : 'Remarks (optional)', 'Visible to the Workshop')}`),
           op: { label: d.mode === 'reject' ? 'Reject' : 'Approve', cls: d.mode === 'reject' ? 'danger' : 'ok', danger: true, yes: 'Yes, reject', check: () => checkTl(j, d), run: () => wslDecide(j.id, d), ok: d.mode === 'reject' ? 'Rejected' : 'Approved. Next: the Workshop repairs it' } };
       }
@@ -5115,14 +5117,13 @@ SH.wsadd = d => {
   return {
     title: 'Add part to repair', sub: 'A part that didn’t come from a return',
     body: `${fld('Where does it go after the repair?', segBtns(d, 'dest', [['stock', 'Back to stock'], ['customer', 'Back to the customer']]))}
-      <div class="infobox">${ic('wrench', 'sm')}<span>${cust ? 'A customer’s part sent in for repair (e.g. cassettes). No approval: it goes straight to your repairs. When it is repaired, or can’t be repaired, you send it to Stock and Stock sends it back to the customer. It is not linked to a machine and never goes into stock.' : 'For our stock, e.g. a part from a scrapped machine. The Workshop Team Leader approves it first. Then you repair it like any other part: a repaired part goes back to Stock, one that can’t be repaired goes to the scrap pool.'}</span></div>
+      <div class="infobox">${ic('wrench', 'sm')}<span>${cust ? 'A customer’s part sent in for repair (e.g. cassettes). The Workshop Team Leader approves it first. Then you repair it; when it is repaired, or can’t be repaired, you send it to Stock and Stock sends it back to the customer. It is not linked to a machine and never goes into stock.' : 'For our stock, e.g. a part from a scrapped machine. The Workshop Team Leader approves it first. Then you repair it like any other part: a repaired part goes back to Stock, one that can’t be repaired goes to the scrap pool.'}</span></div>
       ${inp(d, 'pn', 'Part number *', 'e.g. 01750123456', { mono: true, live: 'rcvsug', auto: 'pn' })}<div id="live-rcvsug">${rcvSuggest(d)}</div>${inp(d, 'name', known ? 'Part name' : 'Part name *', known ? known.name || '' : 'Filled in for known part numbers')}
       <div class="two">${inp(d, 'sn', 'Serial number', 'As printed on the part', { mono: true })}${inp(d, 'qty', 'Quantity', '1', { type: 'number', num: true })}</div><span class="hint">With a serial number the quantity is 1. Leave the serial number empty for parts that have none.</span>
       ${cust ? `<div class="two">${inp(d, 'cust', 'Customer *', 'e.g. Bank Muscat')}${inp(d, 'cref', 'Customer reference', 'Optional · e.g. delivery note')}</div>` : inp(d, 'from', 'Where did it come from? *', 'e.g. Scrapped machine ABO-FFM6047')}
       ${area(d, 'note', 'Note', 'Optional · condition, what is wrong')}`,
-    op: cust
-      ? { label: 'Add to my repairs', check: () => { const a = wsAddCheck(d); return `Add ${a.pn}${a.sn ? ' SN ' + a.sn : ' × ' + a.qty} from ${a.customer} to your repairs?`; }, run: () => wsAddPart(d), ok: 'Added to your repairs' }
-      : { label: 'Send to Workshop Team Leader', check: () => { const a = wsAddCheck(d); return `Add ${a.pn}${a.sn ? ' SN ' + a.sn : ' × ' + a.qty} (from ${a.from}) and send it to the Workshop Team Leader to approve?`; }, run: () => wsAddPart(d), ok: 'Sent to the Workshop Team Leader to approve' }
+    /* both destinations wait for the Workshop Team Leader (a customer's part too, from 29 Nov 2026) */
+    op: { label: 'Send to Workshop Team Leader', check: () => { const a = wsAddCheck(d); return `Add ${a.pn}${a.sn ? ' SN ' + a.sn : ' × ' + a.qty} (${cust ? 'customer: ' + a.customer : 'from ' + a.from}) and send it to the Workshop Team Leader to approve?`; }, run: () => wsAddPart(d), ok: 'Sent to the Workshop Team Leader to approve' }
   };
 };
 
