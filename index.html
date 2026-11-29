@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261125142831">
+<meta name="spms-build" content="20261127185026">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -995,13 +995,18 @@ const isTM = me => !!me && TECH_MANAGERS.includes(String(me.email || '').toLower
    (view only). In the staff forms he is the role "WSL". */
 const isWsLead = me => !!me && me.role === 'WS' && !!me.wsLead;
 const WSL_NAME = 'Workshop Team Leader';
+/* Station engineer (27 Nov 2026, for testing): Mohamed Said's "work as" an engineer at a hub outside Muscat. He works at
+   Suwaiq Hub (no engineer there): no van, the My hub tab, parts from the hub's shelf, the hub refill. Only in his app;
+   his saved account stays Team Leader at the Muscat Main Hub. */
+const STN_NAME = 'Station engineer', STN_HUB = 'SUW';
+const stnOn = me => !!me && !!me.full && me.role === 'TECH' && me.stn === STN_HUB;
 /* Workshop performance (16 Nov 2026, settings/wsperf): pts { part number: points for one repaired unit }, targets
    { member id: points per week }, leave [{ id, sid, name, from, to, note }], holidays [{ id, from, to, note }].
    Only the Workshop Team Leader and the Technical Manager change it (the security rules check the same). */
 let WSPERF = { pts: {}, targets: {}, leave: [], holidays: [] };
 const canSetWs = me => isWsLead(me) || isTM(me);
 /* what the person is called on screen: the full-access manager (Mohamed Said) shows his title, "Technical Manager - BFSI" */
-const roleName = me => me && me.full && me.role === me.baseRole ? (me.title || SAID_TITLE) : (me ? (me.role === 'WS' && me.wsLead ? WSL_NAME : ROLE[me.role] || me.role || '') : '');   /* a staff record or the person signed in */
+const roleName = me => me && me.full && me.role === me.baseRole ? (me.title || SAID_TITLE) : (me ? (me.role === 'WS' && me.wsLead ? WSL_NAME : stnOn(me) ? STN_NAME : ROLE[me.role] || me.role || '') : '');   /* a staff record or the person signed in */
 /* Mohamed Said's built-in, locked account (role Team Leader). His title is always "Technical Manager - BFSI", whatever
    his staff record says (nobody can edit that record from the app) */
 const SAID_EMAIL = 'mohamed.said@cns-me.com', SAID_TITLE = 'Technical Manager - BFSI';
@@ -1044,7 +1049,8 @@ function nearestHub(lat, lng, own) {
 function guessCountry(text) { const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' '; for (const [c, ws] of Object.entries(PLACES)) if (ws.some(w => t.includes(' ' + w + ' '))) return c; return ''; }
 /* A person's own hub, read from their profile title (e.g. "Stock / Logistics, MMH" or "Sohar Hub"), else the first hub. */
 function myHub() {
-  const me = ME(); if (me && HUBS.includes(me.hub)) return me.hub;
+  const me = ME(); if (stnOn(me)) return STN_HUB;   /* the Station engineer works at Suwaiq Hub */
+  if (me && HUBS.includes(me.hub)) return me.hub;
   const t = String((me && me.title) || '').toUpperCase();
   for (const h of HUB_INFO) if (new RegExp('\\b' + h.code + '\\b').test(t) || t.includes(h.name.toUpperCase())) return h.code;
   const c = me && (me.country || guessCountry(me.title)); const inC = c && HUB_INFO.find(h => h.country === c);
@@ -2374,6 +2380,7 @@ async function createJob(d, dry) {
   const body = { id, type: 'req', forVan, forHub, pn, desc: (d.desc || '').trim() || part(pn).name, qty, unit: +part(pn).price || 0, scn, machine, machineSn: sOnly ? '' : (findMachine(machine) || {}).sn || '', model: sOnly ? '' : (d.model || '').trim(), customer: sOnly ? '' : (d.customer || '').trim(), contract: sOnly ? '' : (d.contract || '').trim(), site, gps: sOnly ? null : d.gps || null, reqPhotos: (d.photos || []).slice(0, 3),
     urgency: d.urgency === 'urgent' ? 'urgent' : 'normal', chargeable: !sOnly && d.charge === '1', note: (d.note || '').trim(), reason: forVan ? 'For van stock' : forHub ? 'For hub stock' : '', techId: me.id, techName: me.name, hub, area, grp: d.grp || '', status: 'TL', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
     history: [{ at: now, by: me.name, role: ROLE.TECH, action: 'Requested', note: forVan ? `${pn} × ${qty} for van stock` : forHub ? `${pn} × ${qty} for ${HUB_NAME[hub] || hub} stock` : `${pn} × ${qty} for ${scn} · ${machine}${d.charge === '1' ? ' · chargeable case' : ''}` }] };
+  if (stnOn(me)) body.stnHub = STN_HUB;   /* made as Station engineer: Suwaiq Hub is his hub for this request (27 Nov 2026) */
   if (dry) return body;   /* the engineer's check before sending: nothing is saved */
   await saveJob(body); return id;
 }
@@ -2496,6 +2503,7 @@ async function tlAddParts(id, adds, charge) {
       techId: j0.techId, techName: j0.techName, hub: j0.hub, area: j0.area || '', grp, addedBy: me.name, open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
       qtyApproved: a.qty, tl: { by: me.name, at: now, note: 'Added by the Team Leader' }, flow: '',
       history: [step('Added by Team Leader', `${a.pn} × ${a.qty} · with ${j0.id}`)] };
+    if (j0.stnHub) doc.stnHub = j0.stnHub;   /* a Station engineer's request: the added part is for the same hub */
     if (hubUse(doc, a.qty)) Object.assign(doc, { status: 'USE_OK', flow: 'hub', history: doc.history.concat([step('Approved · take it from your hub', `From ${HUB_NAME[doc.hub] || doc.hub} stock`)]) });
     else Object.assign(doc, { status: 'STOCK', history: doc.history.concat([step('Approved by Team Leader', '')]) });
     await saveJob(doc); ids.push(nid);
@@ -2523,7 +2531,9 @@ async function tmDecide(id, d) {
   });
 }
 /* an outside-hub engineer's request for a machine, and his own hub has enough on the shelf */
-const hubUse =(j, q) => j.type === 'req' && !stockReq(j) && isOutHub(j.hub) && j.hub === accHub(ACC(j.techId)) && qtyAt(j.hub, j.pn) >= (q || j.qtyApproved || j.qty);
+/* the engineer's own hub for a request: his staff record's hub, or Suwaiq Hub for a request Mohamed Said made as Station engineer */
+const techHub = j => j.stnHub || accHub(ACC(j.techId));
+const hubUse =(j, q) => j.type === 'req' && !stockReq(j) && isOutHub(j.hub) && j.hub === techHub(j) && qtyAt(j.hub, j.pn) >= (q || j.qtyApproved || j.qty);
 function checkWithdraw(j, d) { if (!(d.wnote || '').trim()) throw E('Explain why you are withdrawing the approval.'); return j.type === 'van' ? 'Withdraw the approval? The engineer can no longer use this part from his van.' : 'Withdraw the approval? Stock will not send this part.'; }
 async function tlWithdraw(id, d) {
   return jobStep(id, ['STOCK', 'USE_OK', 'VAN_OK'], 'TL', async (j, me) => {
@@ -4508,7 +4518,7 @@ function actionForm(j, me, d) {
       const route = van ? `<div class="infobox">${ic('van', 'sm')} ${esc(j.techName)} wants to use <b class="mono">${esc(j.pn)} ${j.van && j.van.sn ? 'SN ' + esc(j.van.sn) : '× ' + j.qty}</b> from his van (${qtyAt(vanLoc(j.techId), j.pn)} in his van now). After you approve, he installs it, records it and returns the faulty part.</div>`
         : rep || stockReq(j) || !isOutHub(j.hub) ? '' : hubUse(j, +d.q || j.qty)
         ? `<div class="autohint">${ic('hub', 'sm')}<span>From his hub: ${esc(HUB_NAME[j.hub] || j.hub)} has ${qtyAt(j.hub, j.pn)} in stock. After you approve, he takes it there; when he installs it, the Muscat Main Hub refills the hub.</span></div>`
-        : `<div class="infobox">${ic('truck', 'sm')} ${j.hub !== accHub(ACC(j.techId)) ? `Requested from ${esc(HUB_NAME[j.hub] || j.hub)}, not his own hub` : `Not enough at ${esc(HUB_NAME[j.hub] || j.hub)} (${qtyAt(j.hub, j.pn)} in stock)`}: Stock at the Muscat Main Hub sends it to him.</div>`;
+        : `<div class="infobox">${ic('truck', 'sm')} ${j.hub !== techHub(j) ? `Requested from ${esc(HUB_NAME[j.hub] || j.hub)}, not his own hub` : `Not enough at ${esc(HUB_NAME[j.hub] || j.hub)} (${qtyAt(j.hub, j.pn)} in stock)`}: Stock at the Muscat Main Hub sends it to him.</div>`;
       const form = box(`${bud}${route}${rep ? `<div class="infobox">${j.auto ? 'Auto-Rep restock' : 'Van restock'} for ${esc(j.techName)}’s van: ${esc(j.reason || '')}.${why ? ' Needs you because: ' + esc(why) + '.' : ''} Value ${money(jobQty(j) * (+part(j.pn).price || 0))}.</div>` : ''}${segBtns(d, 'mode', [['approve', 'Approve'], ['reject', 'Reject']])}
         ${d.mode === 'approve' ? fld('Quantity to approve', stepper(d, 'q', 1, van ? j.qty : 99, 'Quantity to approve'), +d.q !== j.qty ? `Requested ${j.qty}.` : '') + (canCharge(j) ? chargeField(d) : '') + area(d, 'remarks', 'Remarks (optional)', rep ? 'Visible to Stock' : 'Visible to the engineer')
           : sel(d, 'reason', 'Reason', REJECT_REASONS) + area(d, 'remarks', d.reason === 'Other' ? 'Explain (required)' : 'Note (optional)', 'Visible to the engineer')}`);
@@ -5347,8 +5357,8 @@ SH.profile = () => {
   const me = ME();
   /* full access (Mohamed Said): switch to any role to do its steps, in every hub. WSL = Workshop Team Leader (16 Nov 2026):
      Workshop with the lead mark (every Workshop repair, Reports). SC = Service Coordinator (20 Nov 2026): the Cash charge tab */
-  const onAs = r => r === 'WSL' ? isWsLead(me) : r === 'WS' ? me.role === 'WS' && !me.wsLead : me.role === r;
-  const full = me.full ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Full access · work as</h2></div><div class="seg wrap3" role="group">${['TL', 'STOCK', 'WS', 'WSL', 'DRIVER', 'TECH', 'SC'].map(r => `<button type="button" class="${onAs(r) ? 'on' : ''}" aria-pressed="${onAs(r)}" data-a="workAs" data-v="${r}">${esc(r === 'WSL' ? WSL_NAME : ROLE[r])}</button>`).join('')}</div><span class="hint">You can do every step in SPMS, in every hub. Pick a role to see its screens and do its steps.</span></div>` : '';
+  const onAs = r => r === 'WSL' ? isWsLead(me) : r === 'WS' ? me.role === 'WS' && !me.wsLead : r === 'STN' ? stnOn(me) : r === 'TECH' ? me.role === 'TECH' && !stnOn(me) : me.role === r;
+  const full = me.full ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Full access · work as</h2></div><div class="seg wrap3" role="group">${['TL', 'STOCK', 'WS', 'WSL', 'DRIVER', 'TECH', 'STN', 'SC'].map(r => `<button type="button" class="${onAs(r) ? 'on' : ''}" aria-pressed="${onAs(r)}" data-a="workAs" data-v="${r}">${esc(r === 'WSL' ? WSL_NAME : r === 'STN' ? STN_NAME : ROLE[r])}</button>`).join('')}</div><span class="hint">You can do every step in SPMS, in every hub. Pick a role to see its screens and do its steps. Station engineer: an engineer at ${esc(HUB_NAME[STN_HUB] || 'Suwaiq Hub')}, outside Muscat.</span></div>` : '';
   return { title: 'Profile', sub: roleName(me) + (me.full ? ' · full access' : ''), body: full + `<div class="card" style="flex-direction:row;align-items:center"><span class="avatar mini">${esc(initials(me.name))}</span><div style="min-width:0"><b>${esc(me.name)}</b><div class="t3 muted">${esc(me.title || ROLE[me.role])}</div><div class="mono muted" style="font-size:12px">${esc(me.email)}</div></div></div>
     <div class="list"><div class="row"><span class="lead ${UI.shared === 'live' && UI.canWrite !== false ? 'ok' : 'warn'}">${ic(UI.shared === 'live' ? 'check' : 'alert', 'sm')}</span><div class="main"><div class="t1">${UI.shared === 'live' ? (UI.canWrite === false ? 'Connected · view only' : 'Connected · shared with the team') : 'This device only'}</div><div class="t3">${UI.shared === 'live' ? 'Changes show up on every device straight away' : 'Nothing here is shared'}</div></div></div>
       <button class="row" data-a="soundToggle" aria-pressed="${soundOn()}"><span class="lead info">${ic('bell2', 'sm')}</span><div class="main"><div class="t1">Sound and vibration alerts</div><div class="t3">When something needs you while SPMS is open</div></div><span class="chip ${soundOn() ? 'ok' : ''}">${soundOn() ? 'On' : 'Off'}</span></button>
@@ -6480,6 +6490,7 @@ const toneOf = pct => pct >= 90 ? 'ok' : pct >= 70 ? 'warn' : 'bad';
 
 /* ---------- the hub and engineer the dashboard is narrowed to ---------- */
 function engHub(id) {
+  const me = ME(); if (stnOn(me) && me.id === id) return STN_HUB;   /* Mohamed Said as Station engineer: Suwaiq Hub, no van */
   const h = accHub(ACC(id)); if (h) return h;
   const j = JOBS.find(x => x.techId === id); return j ? jobHub(j) : '';
 }
@@ -8282,7 +8293,9 @@ const A = {
   photoZoom(ds, el) { el.classList.toggle('zoom'); },
   photoClose() { photoClose(); },
   photoDel(ds) { const d = sd(); if (d[ds.k]) d[ds.k].splice(+ds.i, 1); d._err = ''; renderSheet(); },
-  workAs(ds) { const me = ME(), lead = ds.v === 'WSL', r = lead ? 'WS' : ds.v; if (!me || !me.full || !ROLE[r]) return; me.role = r; me.wsLead = lead; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; const nm = lead ? WSL_NAME : ROLE[r]; toast(r === me.baseRole ? `Back to ${nm}` : `Working as ${nm}`); },   /* WSL: the Workshop Team Leader (16 Nov 2026) */
+  workAs(ds) { const me = ME(), lead = ds.v === 'WSL', stn = ds.v === 'STN', r = lead ? 'WS' : stn ? 'TECH' : ds.v; if (!me || !me.full || !ROLE[r]) return;
+    if (stn && !HUBS.includes(STN_HUB)) { toast(`Add ${HUB_NAME[STN_HUB] || 'Suwaiq Hub'} (${STN_HUB}) in Database → Hubs first.`, 'bad'); return; }
+    me.role = r; me.wsLead = lead; me.stn = stn ? STN_HUB : ''; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; const nm = lead ? WSL_NAME : stn ? STN_NAME : ROLE[r]; toast(r === me.baseRole ? `Back to ${nm}` : `Working as ${nm}${stn ? ' · ' + (HUB_NAME[STN_HUB] || STN_HUB) : ''}`); },   /* WSL: the Workshop Team Leader (16 Nov 2026); STN: the Station engineer at Suwaiq Hub (27 Nov 2026) */
   reload() { try { location.reload(); } catch (e) { toast('Close and open the link again'); } },
   headsOpen(ds) { hideHeads(); openSheet(ds.s || 'job', { id: ds.id }); },
   headsClose() { hideHeads(); },
