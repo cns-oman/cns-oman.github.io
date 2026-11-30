@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261129144425">
+<meta name="spms-build" content="20261129191038">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -4851,6 +4851,7 @@ function descSuggest(d) {
 /* the hub a request comes from: the nearest hub to the GPS or typed position, unless the engineer picked one */
 function hubFromPlace(d) {
   if (d._picked && d._picked.hub) return false;
+  if (stnOn(ME())) return false;   /* the Station engineer stays on Suwaiq Hub wherever Mohamed Said tests from (29 Nov 2026) */
   let g = d.gps && !d.gps.doubt ? d.gps : null; if (!g && (d.gpsTxt || '').trim()) g = parseCoords(d.gpsTxt); if (!g) g = d.gps;
   const h = g ? nearestHub(g.lat, g.lng, myHub()) : null;
   if (!h || (h === d.hub && d._hubGps)) return false;
