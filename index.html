@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261129191038">
+<meta name="spms-build" content="20261130132508">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -1255,6 +1255,10 @@ const mapsUrl = g => `https://www.google.com/maps/search/?api=1&query=${(+g.lat)
 const repairMs = j => { const t = j.ws && j.ws.tm; return t ? (t.acc || 0) + (t.since ? Date.now() - t.since : 0) : 0; };
 const fmtDur = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return `${h} h ${p2(m % 60)} min`; };
 const tmState = j => { const t = j.ws && j.ws.tm; return !t || !t.startedAt ? 'new' : t.since ? 'running' : 'paused'; };
+/* who repairs a part in the Workshop (30 Nov 2026): the person who pressed Start repair (ws.repBy, ws.repById). Accepting a
+   part only records that the Workshop received it (ws.by); any Workshop member can then start the repair. A repair from
+   before this change has no ws.repBy: the person who accepted it repaired it, as the rule was then. */
+const wsRep = j => { const w = (j && j.ws) || {}; return w.repBy || w.repById ? { id: w.repById || '', name: w.repBy || '' } : { id: w.byId || '', name: w.by || '' }; };
 const isLate = j => j.status === 'RETURN' && !!j.ret && retDue(j) < Date.now();
 const jobQty = j => j.dispatch && j.dispatch.items ? sum(j.dispatch.items, t => t.sn ? 1 : t.qty) : (j.qtyApproved || j.qty);
 
@@ -1807,7 +1811,7 @@ function subscribeAll() {
     const m = {}; for (const b of list) if (b.sid) m[b.id] = b; BUDGETS = m; DATAV.set++; changed();
   }, e => { console.warn('budgets', e); });
   let top = null;
-  unsubs.ledgerTop = api.sub('ledger', { orderBy: ['at', 'desc'], limit: 1 }, list => { const t = list[0] ? list[0].id + ':' + (list[0].n || 0) : ''; if (t === top) return; top = t; DATAV.led++; if (UI.tab === 'rep' && ['moves', 'audit'].includes(UI.report)) changed(); });
+  unsubs.ledgerTop = api.sub('ledger', { orderBy: ['at', 'desc'], limit: 1 }, list => { const t = list[0] ? list[0].id + ':' + (list[0].n || 0) : ''; if (t === top) return; top = t; DATAV.led++; if (UI.tab === 'rep' && ['moves', 'sio', 'audit'].includes(UI.report)) changed(); });
 }
 function subRecent() {
   if (unsubs.jobsRecent) unsubs.jobsRecent();
@@ -2296,9 +2300,11 @@ function inMyHub(hub, me) {
   return true;
 }
 /* Several people share a role: the first one to act takes the request. A step that one person took
-   (the Workshop engineer who accepted the part, the Stock person who received the return) stays with them. */
+   (the Workshop member who started the repair, the Stock person who received the return) stays with them.
+   Accepting a part in the Workshop no longer takes it (Mohamed, 30 Nov 2026): until someone starts the repair, every
+   Workshop member can start it. */
 function stepOwner(j) {
-  if (j.status === 'REPAIRING' && j.ws && (j.ws.byId || j.ws.by)) return { id: j.ws.byId || '', name: j.ws.by || '' };
+  if (j.status === 'REPAIRING' && j.ws && tmState(j) !== 'new') { const r = wsRep(j); if (r.id || r.name) return r; }
   if (j.status === 'ATHUB' && j.ret && (j.ret.hubById || j.ret.hubBy)) return { id: j.ret.hubById || '', name: j.ret.hubBy || '' };
   return null;
 }
@@ -3120,7 +3126,9 @@ async function wsTimer(id, what) {
     else if (what === 'pause' && st === 'running') { t.acc += now - t.since; t.since = null; label = 'Repair paused'; }
     else if (what === 'resume' && st === 'paused') { t.since = now; label = 'Repair resumed'; }
     else throw E('The repair timer has changed. Close and reopen the request.');
-    return saveJob(nextDoc(j, me, 'REPAIRING', label, `Time so far ${fmtDur(t.acc + (t.since ? now - t.since : 0))}`, { ws: Object.assign({}, j.ws, { tm: t }) }));
+    /* the person who starts the repair is the repairer: the repair stays with him and its points are his (30 Nov 2026) */
+    const rep = what === 'start' ? { repBy: me.name, repById: me.id || '' } : {};
+    return saveJob(nextDoc(j, me, 'REPAIRING', label, `Time so far ${fmtDur(t.acc + (t.since ? now - t.since : 0))}`, { ws: Object.assign({}, j.ws, { tm: t }, rep) }));
   });
 }
 async function wsFixTime(id, d) {
@@ -3193,6 +3201,7 @@ async function wsScrap(id, d) {
     const now = Date.now(), t = Object.assign({ acc: 0, since: null }, (j.ws && j.ws.tm) || {}); if (t.since) { t.acc += now - t.since; t.since = null; }
     const k = repairCost({}, j, t.acc), parts = wsParts(j), why = d.sreason.trim();
     const ws = Object.assign({}, j.ws, { tm: t, partName: j.ret.name || j.desc || '', partSn: normSN(j.ret.sn), diagnosis: why, fix: '', used: parts.map(p => ({ pn: p.pn, name: p.name, sn: p.sn, qty: p.qty, price: p.price, cost: p.cost, from: p.from })), materials: parts.map(partTxt).join(', '), notes: '', hours: k.h, rate: k.rate, labour: k.lab, matCost: k.m, total: k.total, outcome: 'Beyond economical repair', doneAt: now, by: (j.ws && j.ws.by) || me.name, doneBy: me.name, days: Math.round((now - ((j.ws && j.ws.inAt) || now)) / 864e4) / 10 });
+    if (tmState(j) === 'new') Object.assign(ws, { repBy: me.name, repById: me.id || '' });   /* scrapped before anyone started the repair: the one who scrapped it */
     if (isCustPart(j)) {   /* the customer's property: back to the customer, unrepaired, through Stock */
       const doc = await saveJob(nextDoc(j, me, 'TO_CUST', 'Not repairable · to send back to the customer', `Can’t be repaired: ${why}${k.total ? ' · cost so far ' + money(k.total) : ''}`, { ws: Object.assign({}, ws, { outcome: 'Not repairable', doneAt: now, doneBy: me.name }) }));
       log({ t: 'Not repaired (customer part)', pn: j.ret.pn, sn: j.ret.sn, qty: j.ret.qty || 1, from: 'Workshop', to: 'Stock', ref: j.id, note: why + ' · for ' + j.customer });
@@ -3757,17 +3766,17 @@ const TABS = {
 };
 /* an engineer at a regional hub has no van: his "My van" tab is "My hub", the stock on his hub's shelf */
 const noVanMe = me => !!me && me.role === 'TECH' && !hasVan(me.id);
-const tabsFor = me => noVanMe(me) ? TABS.TECH.map(t => t[0] === 'van' ? ['van', 'My hub', 'hub'] : t) : isWsLead(me) ? TABS.WS.concat([['rep', 'Reports', 'chart']]) : TABS[me.role];
+const tabsFor = me => noVanMe(me) ? TABS.TECH.map(t => t[0] === 'van' ? ['van', 'My hub', 'hub'] : t) : isWsLead(me) ? TABS.WS.concat([['rep', 'Reports', 'chart'], ['cfg', 'Settings', 'gear']]) : TABS[me.role];
 const quickFor = me => noVanMe(me) ? [['sheet', 'new', 'plus', 'New request', 1], SVC_QA, ['tab', 'van', 'hub', 'My hub'], ['tab', 'all', 'list', 'My requests']] : QUICK[me.role] || [];
 /* the Workshop sees parts sent for repair only from 08:00 on the next working day (the morning batch) */
 function myJobs(me) { return me.role === 'TECH' ? JOBS.filter(j => j.techId === me.id) : me.role === 'WS' ? JOBS.filter(j => wsSees(j, me)) : JOBS; }
-/* the Workshop sees the parts sent to it (from the morning batch on), the repairs it accepted, and the parts it added
-   itself (waiting for the Workshop Team Leader, or rejected). The Workshop Team Leader sees every Workshop repair and every
-   added part (16 Nov 2026). */
+/* the Workshop sees the parts sent to it (from the morning batch on), every part the Workshop accepted, and the parts it
+   added itself (waiting for the Workshop Team Leader, or rejected). Every Workshop member sees every accepted part, not
+   only the ones he accepted (Mohamed, 30 Nov 2026). The Workshop Team Leader also sees every added part (16 Nov 2026). */
 function wsSees(j, me) {
   if (j.type === 'wsadd' && (isWsLead(me) || j.byId === me.id)) return true;
   if (j.status === 'WORKSHOP') return !wsHeld(j) && inMyHub(stepHub(j), me);
-  return !!j.ws && (isWsLead(me) || (j.ws.byId ? j.ws.byId === me.id : j.ws.by === me.name));
+  return !!j.ws;
 }
 function myTodo(me) {
   const list = myJobs(me).filter(j => myTurn(j, me));
@@ -3821,6 +3830,7 @@ function render() {
   let body = pageTitle(me) + storeBanner();
   if (UI.tab === 'db') body += dbView(me);
   else if (UI.tab === 'rep') body += reportsView(me);
+  else if (UI.tab === 'cfg') body += wsCfgView(me);
   else if (UI.tab === 'inv') body += invView(me);
   else if (UI.tab === 'van') body += noVanMe(me) ? hubView(me) : vanView(me);
   else if (UI.tab === 'todo') body += todoView(me);
@@ -3835,6 +3845,7 @@ const PAGE_TITLES = {
   rep: ['Reports', 'Returns, stock, engineers, consumption, cost and the audit trail'],
   db: ['Database', 'Every record, settings and the Excel export. Only you can see this.'],
   cc: ['Cash charge', 'Cash-charge parts sent back to Stock or left with the customer'],
+  cfg: ['Settings', 'Workshop targets, leave, public holidays and part weightage'],
   all: { TECH: ['My requests', 'Every part you asked for and where it is now'], TL: ['All requests', 'Every request, restock and van use'], STOCK: ['All requests', 'Every request, restock and van use'], WS: ['Repairs', 'Parts sent to the Workshop'] }
 };
 function tabTitle(me) { if (UI.tab === 'van' && noVanMe(me)) return 'My hub'; let t = PAGE_TITLES[UI.tab]; if (t && !Array.isArray(t)) t = t[me.role]; return t ? t[0] : (tabsFor(me).find(x => x[0] === UI.tab) || [, 'SPMS'])[1]; }
@@ -4176,6 +4187,7 @@ function dbView(me) {
     </div>
     <div class="card"><div class="sec-h" style="padding:0"><h2>Return deadline</h2></div><div class="two"><div class="fld"><label class="lbl" for="rd-mmh">Muscat Main Hub (days)</label><input class="inp num" id="rd-mmh" data-draft="rdMmh" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(draft('rdMmh', RETURN_DAYS.MMH))}"></div><div class="fld"><label class="lbl" for="rd-other">Other hubs (days)</label><input class="inp num" id="rd-other" data-draft="rdOther" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(draft('rdOther', RETURN_DAYS_OTHER))}"></div></div><button class="btn sm sec" data-a="saveReturns">Save deadline</button><span class="hint">Counted from the install. When a return is overdue, SPMS emails the engineer, with the Team Leader and the Technical Manager in copy.</span></div>
     ${slaDbCard()}
+    ${canSetWs(me) ? `<section class="blk"><div class="sec-h"><h2>Workshop performance</h2></div>${wsCfgCards()}<span class="hint">Only you and the Workshop Team Leader can change these. He has them in his Settings tab.</span></section>` : ''}
     ${UI.fbMode ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Staff accounts</h2><button class="btn sm" data-a="sheet" data-s="accounts">${ic('user', 'sm')}Manage</button></div><span class="hint">${USERS.filter(u => u.active !== false).length} people can sign in · ${USERS.filter(u => u.active !== false && u.role === 'TECH').length} engineers</span></div>` : ''}
     ${UI.fbMode && me.role === 'TL' ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Security</h2><button class="btn sm sec" data-a="sheet" data-s="security">${ic('lock', 'sm')}2-factor login</button></div><span class="hint">${UI.otpOn ? 'On · a login code the first time on each phone' : 'Off · sign in with email and password only'} · passwords change every 90 days</span></div>` : ''}
     ${UI.fbMode ? '' : `<div class="card"><div class="sec-h" style="padding:0"><h2>Passwords</h2><button class="btn sm sec" data-a="sheet" data-s="pwreset">${ic('ret', 'sm')}Reset a password</button></div><span class="hint">Everyone can change their own password in their profile</span></div>`}
@@ -5900,7 +5912,7 @@ SH.help = d => {
 /* ==========================================================================
    Reports for the Team Leader and the Operations Manager (on screen) and the Excel workbook
    ========================================================================== */
-const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
+const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
 function reportsView(me) {
   if (!['TL', 'MGR'].includes(me.role) && !isWsLead(me)) return '<div class="err">Only the Team Leader, the Operations Manager or the Workshop Team Leader can see reports.</div>';
   const r = REPORTS.some(x => x[0] === UI.report) ? UI.report : 'dash';
@@ -6269,6 +6281,70 @@ function repMoves() {
     ${bars('Movements by type, last 30 days', groupSum(rows, e => e.t, () => 1))}
     <section class="blk"><div class="sec-h"><h2>Latest movements</h2></div>${tbl(['When', 'Event', 'Part', 'Serial / qty', 'From', 'To', 'By'], rows.slice(0, 40).map(e => `<tr><td>${esc(isoDT(e.at))}</td><td>${esc(eng(e.t))}</td><td class="mono">${esc(e.pn)}</td><td class="mono">${esc(e.sn || '× ' + e.qty)}</td><td>${esc(locName(e.from))}</td><td>${esc(locName(e.to))}</td><td>${esc(e.by)}</td></tr>`))}</section>`;
 }
+/* ---------- Reports → Stock in & out (Mohamed, 30 Nov 2026): what came into the hubs' stock and what went out, by part
+   and line by line, from the inventory log. "In" = a move onto a hub shelf from outside it (received from a supplier, a
+   return put back, a repaired part back in stock, a hub refill received); "Out" = a move off a hub shelf (to an engineer,
+   a van, another hub, the Workshop, a repair, removed). With All hubs, moves between two hubs are neither. A part sent
+   to another hub counts out of the sending hub when sent, and into the other hub only when it is received there. ---------- */
+const SIO_SKIP = ['Part number / serial changed', 'Serial corrected'];
+const SIO_TRANSIT = ['Sent to hub', 'Refill sent to hub', 'Sent back to the Main Hub'], SIO_ARRIVE = ['Received at hub', 'Refill received at hub'];
+function sioDir(e, hub) {   /* the units in (+) or out (-) of one hub's stock, or of all hubs ('') */
+  const q = Math.abs(+e.qty || 0), isH = x => hub ? x === hub : HUBS.includes(x);
+  if (!q || !e.pn || SIO_SKIP.includes(e.t)) return 0;
+  if (e.t === 'Count corrected') return isH(e.from) ? +e.qty : 0;
+  const fromH = isH(e.from), toH = isH(e.to);
+  if (e.t === 'Step undone' && SIO_TRANSIT.includes(e.undo)) return toH && !fromH ? q : 0;   /* back to the hub that sent it */
+  if (SIO_TRANSIT.includes(e.t)) return fromH && !toH ? -q : 0;   /* not on the other hub's shelf until it is received */
+  if (e.t === 'Step undone' && SIO_ARRIVE.includes(e.undo)) return fromH && !toH ? -q : 0;   /* off the receiving hub's shelf again */
+  if (SIO_ARRIVE.includes(e.t)) return toH && !fromH ? q : 0;   /* already counted out of the sending hub when it was sent */
+  return toH && !fromH ? q : fromH && !toH ? -q : 0;
+}
+const sioHub = () => HUBS.includes(UI.sioHub) ? UI.sioHub : '';
+function sioRows(led) {
+  const r = wspRange('sioMode'), hub = sioHub(), q = String(UI.sioq || '').trim().toUpperCase(), out = [];
+  for (const e of led) {
+    if (!(+e.at >= r.start && +e.at < r.end)) continue;
+    const d = sioDir(e, hub); if (!d) continue;
+    if (q && ![e.pn, partName(e.pn), e.sn, e.t, e.from, e.to, e.ref, e.by, e.note].some(x => String(x || '').toUpperCase().includes(q))) continue;
+    out.push({ e, d });
+  }
+  return out.sort((a, b) => b.e.at - a.e.at);
+}
+function sioByPart(rows) {
+  const m = new Map(), hub = sioHub();
+  for (const { e, d } of rows) { const k = normPN(e.pn), x = m.get(k) || { pn: k, in: 0, out: 0 }; if (d > 0) x.in += d; else x.out -= d; m.set(k, x); }
+  return [...m.values()].map(x => Object.assign(x, { net: x.in - x.out, now: hub ? qtyAt(hub, x.pn) : sum(HUBS, h => qtyAt(h, x.pn)) })).sort((a, b) => (b.in + b.out) - (a.in + a.out) || a.pn.localeCompare(b.pn));
+}
+const sioWhere = () => sioHub() ? HUB_NAME[sioHub()] : 'all hubs';
+function sioList() {
+  if (!ensureLedger()) return ledgerWait();
+  const rows = sioRows(UI.ledger.rows), parts = sioByPart(rows), uIn = sum(rows.filter(x => x.d > 0), x => x.d), uOut = -sum(rows.filter(x => x.d < 0), x => x.d);
+  return `<div class="kpis">${kpi('Units in', uIn)}${kpi('Units out', uOut)}${kpi('Net', (uIn - uOut > 0 ? '+' : '') + (uIn - uOut))}${kpi('Moves', rows.length)}</div>
+    <section class="blk"><div class="sec-h"><h2>By part</h2></div>${tbl(['Part number', 'Part name', 'In', 'Out', 'Net', 'In stock now'], parts.slice(0, 300).map(x => `<tr><td class="mono">${esc(x.pn)}</td><td>${esc(partName(x.pn) || '')}</td><td class="r">${x.in}</td><td class="r">${x.out}</td><td class="r">${x.net > 0 ? '+' : ''}${x.net}</td><td class="r">${x.now}</td></tr>`), 'No stock moved in this period.')}</section>
+    <section class="blk"><div class="sec-h"><h2>Moves</h2></div>${tbl(['When', 'In / out', 'Event', 'Part number', 'Serial / qty', 'From', 'To', 'By', 'Reference'], rows.slice(0, 300).map(({ e, d }) => `<tr><td>${esc(fmtDT(e.at))}</td><td>${d > 0 ? 'In' : 'Out'}</td><td>${esc(eng(e.t))}</td><td class="mono">${esc(e.pn)}</td><td class="mono">${esc(e.sn || '× ' + Math.abs(d))}</td><td>${esc(locName(e.from))}</td><td>${esc(locName(e.to))}</td><td>${esc(e.by || '')}</td><td class="mono">${esc(e.ref || '')}</td></tr>`), 'No stock moved in this period.')}
+    ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${UI.ledger.more ? '<p class="note">The screen uses the newest 1,000 log entries. The Excel file uses the whole log.</p>' : ''}</section>`;
+}
+function repStockIo() {
+  const r = wspRange('sioMode'), hub = sioHub();
+  return `<div class="filters" role="group" aria-label="Period">${WSP_RANGES.map(([v, l]) => `<button class="${r.mode === v ? 'on' : ''}" aria-pressed="${r.mode === v}" data-a="sioMode" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="two"><div class="fld"><label class="lbl" for="sio-hub">Where</label><select class="inp" id="sio-hub" data-sio="sioHub"><option value="">All hubs</option>${HUBS.map(h => `<option value="${esc(h)}" ${hub === h ? 'selected' : ''}>${esc(HUB_NAME[h] || h)}</option>`).join('')}</select></div>
+    <div class="fld"><label class="lbl" for="sio-q">Search</label><input class="inp" id="sio-q" data-q="sioq" value="${esc(UI.sioq || '')}" placeholder="Part number, name, serial, person, reference" autocomplete="off"></div></div>
+    <div class="card">${cardH('Stock in & out · ' + sioWhere() + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">In: parts put on a hub shelf (received, returned to stock, repaired and back in stock, a refill received). Out: parts taken off a hub shelf (to an engineer, a van, another hub, the Workshop or a repair, or removed). With All hubs, moves between two hubs are not counted.</span></div>
+    <div id="live-sio" class="blk" style="gap:18px">${sioList()}</div>
+    <button class="btn" data-a="sioExcel">${ic('download', 'sm')}Download Excel · stock in &amp; out</button>`;
+}
+let sioBusy = false;
+async function sioExcel() {
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  if (sioBusy) return; sioBusy = true;
+  try {
+    const rows = sioRows(await ledgerAll()), parts = sioByPart(rows), hub = sioHub();
+    await saveSheets(`SPMS-stock-in-out-${hub || 'all-hubs'}-${ymd(Date.now())}.xlsx`, [
+      ['By part', ['Part number', 'Part name', 'In', 'Out', 'Net', 'In stock now'], parts.map(x => [x.pn, partName(x.pn) || '', x.in, x.out, x.net, x.now])],
+      ['Moves', ['When', 'In / out', 'Units', 'Event', 'Part number', 'Part name', 'Serial number', 'From', 'To', 'By', 'Reference', 'Note'], rows.map(({ e, d }) => [fmtDT(e.at), d > 0 ? 'In' : 'Out', Math.abs(d), eng(e.t), e.pn, partName(e.pn) || '', e.sn || '', locName(e.from), locName(e.to), e.by || '', e.ref || '', eng(e.note || '')])]]);
+  } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
+  finally { sioBusy = false; }
+}
 function auditList() {
   if (!UI.ledger) return ledgerWait();
   const q = (UI.auditq || '').trim().toLowerCase();
@@ -6306,7 +6382,7 @@ function repTrace() {
   if (UI.traceq && (!UI.traceRes || UI.traceRes.q !== normSN(UI.traceq))) setTimeout(runTrace, 0);
   return `${fld('Serial number', `<div class="searchbox">${ic('search')}<input class="inp mono" id="traceq" data-q="traceq" placeholder="e.g. CR19Z1111" value="${esc(UI.traceq || '')}" autocomplete="off" aria-describedby="trace-h"></div>`, '<span id="trace-h">Shows receipts, dispatches, installations, removals, returns, repairs and where it is now.</span>', 'traceq')}<div id="live-trace" aria-live="polite">${traceList()}</div>`;
 }
-const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, cons: repCons, cost: repCost, wsperf: repWsPerf, wsparts: repWsParts, trace: repTrace, audit: repAudit };
+const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, cons: repCons, cost: repCost, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
 
 /* ---------- Excel workbook ---------- */
 const cv = x => x == null ? '' : x;
@@ -6739,10 +6815,14 @@ function moneyCard(jobs, r, S) {
    - Leave and public holidays: each working day (Sunday to Thursday) a member is on leave, or that is a public holiday,
      takes 1/5 off his weekly target.
    - Points: the part's weightage × the quantity, only for parts the Workshop finished as Repaired; they go to the person
-     who accepted the repair (ws.byId), not to a lead who finished it for him.
+     who started the repair (wsRep: ws.repById, 30 Nov 2026; before, the person who accepted the part), not to a lead who
+     finished it for him.
    - Reports → Workshop performance (one week) and Reports → Repaired parts (every repaired part, one row each), both with Excel.
-   Only the Workshop Team Leader and the Technical Manager change targets, leave, holidays and weightage; the Sender emails
-   the same weekly figures every Sunday morning (sender.js, wsWeekly).
+   - Reports → Workshop in & out (30 Nov 2026): every part that came into the Workshop and where it went out, and the spare
+     parts used in repairs, with Excel.
+   Only the Workshop Team Leader and the Technical Manager change targets, leave, holidays and weightage: the Workshop Team
+   Leader in his Settings tab, the Technical Manager in his Database tab (30 Nov 2026; before, in Reports → Workshop
+   performance). The Sender emails the same weekly figures every Sunday morning (sender.js, wsWeekly).
    ========================================================================== */
 const WS_DAYS = 5;   /* working days in a week, Sunday to Thursday */
 const r2 = v => Math.round((+v || 0) * 100) / 100;
@@ -6759,7 +6839,7 @@ const isRepairedJob = j => !!(j && j.ws && j.ws.outcome === 'Repaired' && +j.ws.
 const repQty = j => j.ret.sn ? 1 : Math.max(1, +j.ret.qty || 1);
 const repPts = j => r2(ptsOf(j.ret.pn) * repQty(j));
 const repFrom = j => isCustPart(j) ? 'Customer part · ' + (j.customer || '') : j.type === 'wsadd' ? 'Workshop part · ' + ((j.src && j.src.from) || '') : 'Return · ' + (j.techName || '');
-const repOf = (j, m) => j.ws.byId ? j.ws.byId === m.id : j.ws.by === m.name;
+const repOf = (j, m) => { const r = wsRep(j); return r.id ? r.id === m.id : r.name === m.name; };
 /* the days off in one week for one member: public holidays and his leave, on working days only */
 const dayIn = (list, day) => list.some(x => x.from <= day && day <= x.to);
 function wsTargetOf(id, start) {
@@ -6784,7 +6864,7 @@ function wsPerfModel(jobs, start) {
   const end = addDays(start, 7);
   const reps = jobs.filter(j => isRepairedJob(j) && j.ws.doneAt >= start && j.ws.doneAt < end).sort((a, b) => a.ws.doneAt - b.ws.doneAt);
   const mem = wsMembers().map(a => ({ id: a.id, name: a.name, lead: !!a.wsLead }));
-  for (const j of reps) if (!mem.some(m => repOf(j, m))) mem.push({ id: j.ws.byId || '', name: j.ws.by || '(not recorded)', gone: true });
+  for (const j of reps) if (!mem.some(m => repOf(j, m))) { const r = wsRep(j); mem.push({ id: r.id, name: r.name || '(not recorded)', gone: true }); }
   const rows = mem.map(m => { const mine = reps.filter(j => repOf(j, m)), points = r2(sum(mine, repPts)), t = wsTargetOf(m.id, start); return { m, reps: mine, n: sum(mine, repQty), points, t, res: wsResult(points, t) }; });
   return { start, end, reps, rows, n: sum(reps, repQty), points: r2(sum(reps, repPts)) };
 }
@@ -6852,15 +6932,13 @@ const offDays = o => { const f = t => fmtD(fromYmd(t)); return o.from === o.to ?
 /* ---------- Reports → Workshop performance ---------- */
 const wsWeekStart = () => { const cur = weekOf(Date.now()); return UI.wsWeek && UI.wsWeek <= cur ? UI.wsWeek : cur; };
 function repWsPerf() {
-  const me = ME(), cur = weekOf(Date.now()), start = wsWeekStart(), M = wsPerfModel(JOBS, start), edit = canSetWs(me);
+  const cur = weekOf(Date.now()), start = wsWeekStart(), M = wsPerfModel(JOBS, start);
   const below = M.rows.filter(r => r.res.k === 'below').length, over = M.rows.filter(r => r.res.k === 'over').length;
   const nav = `<div class="filters" role="group" aria-label="Week"><button data-a="wsWeek" data-v="-1">‹ Previous week</button><button class="${start === cur ? 'on' : ''}" aria-pressed="${start === cur}" data-a="wsWeek" data-v="0">This week</button><button data-a="wsWeek" data-v="1" ${start >= cur ? 'disabled' : ''}>Next week ›</button></div>`;
-  const tools = edit ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Settings</h2></div><div class="chips"><button class="btn sm sec" data-a="sheet" data-s="wstargets">${ic('edit', 'sm')}Targets</button><button class="btn sm sec" data-a="sheet" data-s="wsleave">${ic('edit', 'sm')}Leave &amp; holidays</button><button class="btn sm sec" data-a="sheet" data-s="wspts">${ic('edit', 'sm')}Part weightage</button></div><span class="hint">Only you and the ${edit && isTM(me) ? 'Workshop Team Leader' : 'Technical Manager'} can change these.</span></div>` : '';
   const offTxt = t => [t.hol ? `${t.hol} holiday${t.hol === 1 ? '' : 's'}` : '', t.lv ? `${t.lv} leave day${t.lv === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') || '–';
   const rows = M.rows.map(r => `<tr><td>${esc(r.m.name)}${r.m.lead ? ' <span class="t3 muted">Workshop Team Leader</span>' : ''}${r.m.gone ? ' <span class="t3 muted">(no longer active)</span>' : ''}</td><td class="r">${r.n}</td><td class="r"><b>${ptsTxt(r.points)}</b></td><td class="r">${r.t.base ? ptsTxt(r.t.target) + (r.t.target !== r.t.base ? ` <span class="t3 muted">of ${ptsTxt(r.t.base)}</span>` : '') : '–'}</td><td>${esc(offTxt(r.t))}</td><td>${resPill(r.res)}</td></tr>`);
-  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(j.ws.by || '')}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`);
-  return `${nav}<div class="card">${cardH('Week ' + rangeText({ start, end: M.end }) + (start === cur ? ' (this week)' : ''), allLoaded() ? '' : 'newest requests')}<span class="hint">Points = the part’s weightage × the quantity, for parts finished as Repaired. The target is the weekly target less 1/5 for each leave day or public holiday from Sunday to Thursday.</span></div>
-    ${tools}
+  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`);
+  return `${nav}<div class="card">${cardH('Week ' + rangeText({ start, end: M.end }) + (start === cur ? ' (this week)' : ''), allLoaded() ? '' : 'newest requests')}<span class="hint">Points = the part’s weightage × the quantity, for parts finished as Repaired. They go to the person who started the repair. The target is the weekly target less 1/5 for each leave day or public holiday from Sunday to Thursday.</span></div>
     <div class="kpis">${kpi('Parts repaired', M.n)}${kpi('Points', ptsTxt(M.points))}${kpi('Below target', below, below ? 'bad' : '')}${kpi('Overachieved', over)}</div>
     <section class="blk"><div class="sec-h"><h2>By Workshop member</h2></div>${tbl(['Member', 'Parts repaired', 'Points', 'Target', 'Days off', 'Result'], rows, 'No Workshop members yet.')}</section>
     <section class="blk"><div class="sec-h"><h2>Parts repaired this week</h2></div>${tbl(['Finished', 'Member', 'Part number', 'Part name', 'Serial / qty', 'Points'], parts, 'No parts repaired this week.')}</section>
@@ -6868,8 +6946,8 @@ function repWsPerf() {
 }
 /* ---------- Reports → Repaired parts: every part the Workshop repaired, one row each ---------- */
 const WSP_RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['month', 'This month'], ['year', 'This year'], ['all', 'All']];
-function wspRange() {
-  const now = Date.now(), m = WSP_RANGES.some(x => x[0] === UI.wspMode) ? UI.wspMode : '30', end = addDays(dayStart(now), 1);
+function wspRange(key) {
+  const v = UI[key || 'wspMode'], now = Date.now(), m = WSP_RANGES.some(x => x[0] === v) ? v : '30', end = addDays(dayStart(now), 1);
   if (m === 'all') return { mode: m, start: 0, end };
   if (m === 'month') { const d = new Date(now); return { mode: m, start: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), end }; }
   if (m === 'year') return { mode: m, start: new Date(new Date(now).getFullYear(), 0, 1).getTime(), end };
@@ -6877,17 +6955,17 @@ function wspRange() {
 }
 function wspRows(jobs) {
   const r = wspRange(), who = UI.wspWho || '', q = String(UI.wspq || '').trim().toUpperCase();
-  return jobs.filter(j => isRepairedJob(j) && j.ws.doneAt >= r.start && j.ws.doneAt < r.end && (!who || (j.ws.byId || j.ws.by) === who)
-    && (!q || [j.ret.pn, j.ret.sn, j.ret.name, j.ws.by, j.customer, j.id].some(x => String(x || '').toUpperCase().includes(q)))).sort((a, b) => b.ws.doneAt - a.ws.doneAt);
+  return jobs.filter(j => isRepairedJob(j) && j.ws.doneAt >= r.start && j.ws.doneAt < r.end && (!who || (wsRep(j).id || wsRep(j).name) === who)
+    && (!q || [j.ret.pn, j.ret.sn, j.ret.name, wsRep(j).name, j.customer, j.id].some(x => String(x || '').toUpperCase().includes(q)))).sort((a, b) => b.ws.doneAt - a.ws.doneAt);
 }
 function wspList() {
   const rs = wspRows(JOBS);
   return `<div class="kpis">${kpi('Parts repaired', sum(rs, repQty))}${kpi('Points', ptsTxt(sum(rs, repPts)))}${kpi('Repair cost', money(sum(rs, j => +j.ws.total || 0)).replace('OMR ', '') + '<small>OMR</small>')}${kpi('Average time', rs.length ? (Math.round(sum(rs, j => +j.ws.hours || 0) / rs.length * 10) / 10) + ' h' : '–')}</div>
-    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Hours', 'Cost', 'Points'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(j.ws.by || '')}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`), 'No repaired parts in this period.')}
+    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Hours', 'Cost', 'Points'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`), 'No repaired parts in this period.')}
     ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}`;
 }
 function repWsParts() {
-  const r = wspRange(), people = [...new Map(JOBS.filter(isRepairedJob).map(j => [j.ws.byId || j.ws.by, j.ws.by || j.ws.byId])).entries()].concat(wsMembers().map(m => [m.id, m.name]));
+  const r = wspRange(), people = [...new Map(JOBS.filter(isRepairedJob).map(j => { const r = wsRep(j); return [r.id || r.name, r.name || r.id]; })).entries()].concat(wsMembers().map(m => [m.id, m.name]));
   const opts = [...new Map(people).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
   return `<div class="filters" role="group" aria-label="Period">${WSP_RANGES.map(([v, l]) => `<button class="${r.mode === v ? 'on' : ''}" aria-pressed="${r.mode === v}" data-a="wspMode" data-v="${v}">${l}</button>`).join('')}</div>
     <div class="two"><div class="fld"><label class="lbl" for="wsp-who">Workshop member</label><select class="inp" id="wsp-who" data-wsp="wspWho"><option value="">Everyone</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${UI.wspWho === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
@@ -6895,6 +6973,49 @@ function repWsParts() {
     <div class="card">${cardH('Repaired parts · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), allLoaded() ? '' : 'newest requests')}<span class="hint">Each part the Workshop finished as Repaired, one row each: from returns, Workshop parts and customer parts.</span></div>
     <div id="live-wsp" class="blk" style="gap:18px">${wspList()}</div>
     <button class="btn" data-a="wsPartsExcel">${ic('download', 'sm')}Download Excel · repaired parts</button>`;
+}
+
+/* ---------- Reports → Workshop in & out (30 Nov 2026): every part that came into the Workshop (accepted) and where it went
+   out (Stock, scrap, or the customer through Stock), and every spare part the Workshop took from stock for a repair ---------- */
+const wioOut = j => !!(j.ws && +j.ws.doneAt && j.status !== 'REPAIRING');
+const wioTo = j => !wioOut(j) ? 'Still in the Workshop' : isCustPart(j) ? 'Customer (through Stock)' : j.ws.outcome === 'Repaired' ? 'Stock' : 'Scrap';
+const wioRes = j => !wioOut(j) ? (tmState(j) === 'new' ? 'Accepted · not started' : 'In repair') : j.ws.outcome || '';
+const wioRepBy = j => tmState(j) === 'new' && !(j.ws.repBy || j.ws.repById) ? '' : wsRep(j).name;
+const wioHit = (q, xs) => !q || xs.some(x => String(x || '').toUpperCase().includes(q));
+function wioRows(jobs) {
+  const r = wspRange('wioMode'), q = String(UI.wioq || '').trim().toUpperCase(), inR = t => +t >= r.start && +t < r.end;
+  return jobs.filter(j => j.ws && +j.ws.inAt && j.ret && j.ret.pn && (inR(j.ws.inAt) || (wioOut(j) && inR(j.ws.doneAt)) || !wioOut(j))
+    && wioHit(q, [j.ret.pn, j.ret.sn, j.ret.name, j.ws.by, wioRepBy(j), j.customer, j.techName, j.id])).sort((a, b) => b.ws.inAt - a.ws.inAt);
+}
+/* the spare parts used in one repair, each with when and by whom: those added during the repair (ws.parts) and those
+   added when it was finished (the rest of ws.used) */
+function wioUsed(j) {
+  const w = j.ws || {}, during = wsParts(j), all = wioOut(j) && Array.isArray(w.used) ? w.used : during;
+  return all.map((p, i) => i < during.length ? during[i] : Object.assign({}, p, { at: w.doneAt, by: w.doneBy || wsRep(j).name }));
+}
+function wioUsedRows(jobs) {
+  const r = wspRange('wioMode'), q = String(UI.wioq || '').trim().toUpperCase(), out = [];
+  for (const j of jobs) if (j.ws && j.ret) for (const p of wioUsed(j)) if (+p.at >= r.start && +p.at < r.end && wioHit(q, [p.pn, p.sn, p.name, p.by, j.ret.pn, j.ret.sn, j.id])) out.push({ p, j });
+  return out.sort((a, b) => b.p.at - a.p.at);
+}
+const wioFrom = p => p.from === SCRAP ? 'Scrap pool' : locName(p.from);
+const wioFor = j => j.ret.pn + (j.ret.sn ? ' SN ' + j.ret.sn : '');
+function wioList() {
+  const r = wspRange('wioMode'), rs = wioRows(JOBS), us = wioUsedRows(JOBS), inR = t => +t >= r.start && +t < r.end;
+  const cameIn = rs.filter(j => inR(j.ws.inAt)), went = rs.filter(j => wioOut(j) && inR(j.ws.doneAt)), now = rs.filter(j => !wioOut(j));
+  return `<div class="kpis">${kpi('Came in', sum(cameIn, repQty))}${kpi('Went out', sum(went, repQty))}${kpi('In the Workshop now', sum(now, repQty))}${kpi('Spare parts used', sum(us, x => +x.p.qty || 1))}</div>
+    <section class="blk"><div class="sec-h"><h2>Parts in and out</h2></div>${tbl(['In', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.inAt))}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td>${esc(j.ws.by || '')}</td><td>${esc(wioRepBy(j))}</td><td>${wioOut(j) ? esc(fmtDT(j.ws.doneAt)) : ''}</td><td>${esc(wioTo(j))}</td><td>${esc(wioRes(j))}</td></tr>`), 'No parts in this period.')}
+    ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}</section>
+    <section class="blk"><div class="sec-h"><h2>Spare parts used in repairs</h2>${us.length ? `<span class="t3 muted">${money(sum(us, x => +x.p.cost || 0))}</span>` : ''}</div>${tbl(['When', 'Part number', 'Part name', 'Serial / qty', 'Taken from', 'Cost', 'For the repair of', 'By'], us.slice(0, 300).map(({ p, j }) => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(p.at))}</td><td class="mono">${esc(p.pn)}</td><td>${esc(p.name || partName(p.pn) || '')}</td><td class="mono">${esc(p.sn || '× ' + (p.qty || 1))}</td><td>${esc(wioFrom(p))}</td><td class="r">${money(+p.cost || 0)}</td><td class="mono">${esc(wioFor(j))}</td><td>${esc(p.by || '')}</td></tr>`), 'No spare parts used in this period.')}
+    ${us.length > 300 ? `<p class="note">Showing the newest 300 of ${us.length}. The Excel file has them all.</p>` : ''}</section>`;
+}
+function repWsIo() {
+  const r = wspRange('wioMode');
+  return `<div class="filters" role="group" aria-label="Period">${WSP_RANGES.map(([v, l]) => `<button class="${r.mode === v ? 'on' : ''}" aria-pressed="${r.mode === v}" data-a="wioMode" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="fld"><label class="lbl" for="wio-q">Search</label><input class="inp" id="wio-q" data-q="wioq" value="${esc(UI.wioq || '')}" placeholder="Part number, serial, name, person, customer" autocomplete="off"></div>
+    <div class="card">${cardH('Workshop in & out · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), allLoaded() ? '' : 'newest requests')}<span class="hint">Each part the Workshop accepted in this period, went out in this period, or still has, one row each: when it came in, who accepted it, who repaired it, and where it went. Then each spare part taken from stock or the scrap pool for a repair.</span></div>
+    <div id="live-wio" class="blk" style="gap:18px">${wioList()}</div>
+    <button class="btn" data-a="wioExcel">${ic('download', 'sm')}Download Excel · Workshop in &amp; out</button>`;
 }
 
 /* ---------- Excel ---------- */
@@ -6910,7 +7031,7 @@ async function saveSheets(filename, sheets) {
   savedToast(await DL.save({ filename, data: X.write(wb, { bookType: 'xlsx', type: 'array' }) }), 'Saved ' + filename);
 }
 const REP_HEAD = ['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Weightage', 'Points', 'Came from', 'Request'];
-const repRow = j => [fmtDT(j.ws.doneAt), j.ws.by || '', j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), ptsOf(j.ret.pn), repPts(j), repFrom(j), j.id];
+const repRow = j => [fmtDT(j.ws.doneAt), wsRep(j).name, j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), ptsOf(j.ret.pn), repPts(j), repFrom(j), j.id];
 function wsPerfSheets(M) {
   return [['Summary', ['Member', 'Parts repaired', 'Points', 'Weekly target', 'Holidays', 'Leave days', 'Target this week', 'Result', 'Difference'],
     M.rows.map(r => [r.m.name, r.n, r.points, r.t.base || '', r.t.hol, r.t.lv, r.t.base ? r.t.target : '', r.res.label, r.t.base && r.t.avail ? r.res.diff : ''])],
@@ -6932,6 +7053,19 @@ async function wsPartsExcel() {
     const rs = wspRows(await allJobs());
     await saveSheets(`SPMS-repaired-parts-${ymd(Date.now())}.xlsx`, [['Repaired parts', REP_HEAD.slice(0, 9).concat(['Customer reference', 'Repair hours', 'Labour (OMR)', 'Parts used (OMR)', 'Total (OMR)', 'Request']),
       rs.map(j => repRow(j).slice(0, 9).concat([j.custRef || '', j.ws.hours != null ? +j.ws.hours : '', j.ws.labour != null ? +j.ws.labour : '', j.ws.matCost != null ? +j.ws.matCost : '', j.ws.total != null ? +j.ws.total : '', j.id]))]]);
+  } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
+  finally { wsXlsBusy = false; }
+}
+async function wioExcel() {
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  if (wsXlsBusy) return; wsXlsBusy = true;
+  try {
+    const jobs = await allJobs(), rs = wioRows(jobs), us = wioUsedRows(jobs);
+    await saveSheets(`SPMS-workshop-in-out-${ymd(Date.now())}.xlsx`, [
+      ['Parts in and out', ['In', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Came from', 'Customer reference', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair hours', 'Total (OMR)', 'Request'],
+        rs.map(j => [fmtDT(j.ws.inAt), j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), repFrom(j), j.custRef || '', j.ws.by || '', wioRepBy(j), wioOut(j) ? fmtDT(j.ws.doneAt) : '', wioTo(j), wioRes(j), wioOut(j) && j.ws.hours != null ? +j.ws.hours : '', wioOut(j) && j.ws.total != null ? +j.ws.total : '', j.id])],
+      ['Spare parts used', ['When', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Taken from', 'Unit price (OMR)', 'Cost (OMR)', 'For the repair of', 'By', 'Request'],
+        us.map(({ p, j }) => [fmtDT(p.at), p.pn, p.name || partName(p.pn) || '', p.sn || '', +p.qty || 1, wioFrom(p), +p.price || 0, +p.cost || 0, wioFor(j), p.by || '', j.id])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
   finally { wsXlsBusy = false; }
 }
@@ -6962,6 +7096,21 @@ async function readWsPtsFile(file) {
     d.wimp = { name: file.name, n, bad, unknown };
   } catch (e) { d._err = e instanceof UserError ? e.message : 'Could not read this file. Save it as .xlsx or .csv and try again.'; if (!(e instanceof UserError)) console.error(e); }
   if (UI.sheet === s) renderSheet();
+}
+
+/* ---------- where the settings are (30 Nov 2026): the Workshop Team Leader's Settings tab, and the Technical Manager's
+   Database tab; before, they were in Reports → Workshop performance ---------- */
+function wsCfgCards() {
+  const mem = wsMembers(), withT = mem.filter(m => +(WSPERF.targets || {})[m.id] > 0).length, today = ymd(Date.now());
+  const offs = (WSPERF.leave || []).concat(WSPERF.holidays || []).filter(x => x.to >= today).length, pts = Object.keys(WSPERF.pts || {}).filter(k => +WSPERF.pts[k] > 0).length;
+  const card = (title, txt, s, btn) => `<div class="card"><div class="sec-h" style="padding:0"><h2>${title}</h2><button class="btn sm sec" data-a="sheet" data-s="${s}">${ic('edit', 'sm')}${btn}</button></div><span class="hint">${txt}</span></div>`;
+  return card('Targets', `Points per week for each Workshop member. Set for ${withT} of ${mem.length} member${mem.length === 1 ? '' : 's'}.`, 'wstargets', 'Targets')
+    + card('Leave &amp; holidays', `Each leave day or public holiday from Sunday to Thursday takes 1/5 off the weekly target. ${offs} from today on.`, 'wsleave', 'Leave &amp; holidays')
+    + card('Part weightage', `The points one repaired unit of a part is worth. Set for ${pts} part number${pts === 1 ? '' : 's'}.`, 'wspts', 'Part weightage');
+}
+function wsCfgView(me) {
+  if (!canSetWs(me)) return '<div class="err">Only the Workshop Team Leader or the Technical Manager can change the Workshop settings.</div>';
+  return `<div class="blk" style="gap:18px">${wsCfgCards()}<span class="hint">Only you and the ${isTM(me) ? 'Workshop Team Leader' : 'Technical Manager'} can change these. The results are in Reports → Workshop performance.</span></div>`;
 }
 
 /* ---------- the settings panels ---------- */
@@ -7172,7 +7321,7 @@ SH.slaset = d => {
   const goLive = d.slive === '1' && !SLA_CFG.live;
   return { title: 'SLA', sub: 'Working days each step may take',
     body: box(`${fld('Messages', segBtns(d, 'slive', [['0', 'Report only'], ['1', 'Messages on']]))}<span class="hint">${d.slive === '1' ? 'Every working morning SPMS emails each person their steps due today and late, with the Team Leader in copy for late steps and the Technical Manager for escalated ones.' : 'Nobody is told. The Technical Manager gets a daily summary of what would be sent, so you can check the days first.'}</span>`)
-      + `<span class="hint">Working days are Sunday to Thursday, less the public holidays in Workshop performance → Leave &amp; holidays. A step is due by the end of the Nth working day after it reached the person; 0 means the same working day. SLA breached starts the next working day; 2 working days later it goes to the Technical Manager. Send the part back has no SLA: it keeps the Return deadline and its overdue email.</span>`
+      + `<span class="hint">Working days are Sunday to Thursday, less the public holidays in the Workshop settings → Leave &amp; holidays. A step is due by the end of the Nth working day after it reached the person; 0 means the same working day. SLA breached starts the next working day; 2 working days later it goes to the Technical Manager. Send the part back has no SLA: it keeps the Return deadline and its overdue email.</span>`
       + rows,
     op: { label: 'Save SLA', check: goLive ? () => 'Switch on SLA messages? From the next working morning, everyone gets emails about their due and late steps.' : null, run: () => saveSla(d), ok: 'SLA saved' } };
 };
@@ -8213,6 +8362,10 @@ const A = {
   /* Workshop performance (16 Nov 2026) */
   wsWeek(ds) { const cur = weekOf(Date.now()), s = wsWeekStart(); UI.wsWeek = +ds.v === 0 ? cur : Math.min(cur, addDays(s, 7 * +ds.v)); const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
   wspMode(ds) { UI.wspMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
+  wioMode(ds) { UI.wioMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
+  wioExcel() { wioExcel(); },
+  sioMode(ds) { UI.sioMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
+  sioExcel() { sioExcel(); },
   wsPerfExcel() { wsPerfExcel(); },
   wsPartsExcel() { wsPartsExcel(); },
   wsPtsTemplate() { wsPtsTemplate(); },
@@ -8373,6 +8526,8 @@ function liveSearch(k) {
   else if (k === 'auditq') { const c = $('#live-audit'); if (c) c.innerHTML = auditList(); }
   else if (k === 'traceq') runTrace();
   else if (k === 'wspq') { const c = $('#live-wsp'); if (c) c.innerHTML = wspList(); }
+  else if (k === 'wioq') { const c = $('#live-wio'); if (c) c.innerHTML = wioList(); }
+  else if (k === 'sioq') { const c = $('#live-sio'); if (c) c.innerHTML = sioList(); }
 }
 document.addEventListener('input', e => {
   const el = e.target; if (!el.dataset) return;
@@ -8400,6 +8555,7 @@ document.addEventListener('change', e => {
     if (el.dataset.dashf === 'hub') { UI.dashHub = el.value; if (UI.dashEng && el.value && engHub(UI.dashEng) !== el.value) UI.dashEng = ''; } else UI.dashEng = el.value;
     const c = $('#live-rep'); if (c && UI.tab === 'rep') { c.innerHTML = REPORT_FN[UI.report] ? REPORT_FN[UI.report]() : ''; const f = c.querySelector(`[data-dashf="${el.dataset.dashf}"]`); if (f) f.focus({ preventScroll: true }); } return;
   }
+  if (el.dataset && el.dataset.sio) { UI[el.dataset.sio] = el.value; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); return; }   /* Stock in & out: one hub */
   if (el.dataset && el.dataset.wsp) { UI[el.dataset.wsp] = el.value; const c = $('#live-wsp'); if (c) c.innerHTML = wspList(); return; }   /* Repaired parts: one member */
   if (el.id === 'f-wsptsfile' && el.files && el.files[0]) { readWsPtsFile(el.files[0]); el.value = ''; return; }
   if (el.id === 'f-file' && el.files && el.files[0]) { readImportFile(el.files[0]); el.value = ''; return; }
