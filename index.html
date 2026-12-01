@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261130132508">
+<meta name="spms-build" content="20261201100633">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -178,6 +178,38 @@ button.row:hover { background: var(--surface-2); }
 .j-ic { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; flex: none; background: var(--fill); color: var(--ink-2); }
 .j-ic.t-warn { background: var(--warn-soft); color: var(--warn); } .j-ic.t-info { background: var(--info-soft); color: var(--info); } .j-ic.t-ok { background: var(--ok-soft); color: var(--ok); } .j-ic.t-bad { background: var(--bad-soft); color: var(--bad); }
 .jcard.mine .j-ic { background: linear-gradient(180deg, var(--crimson-hi), var(--brand)); color: #fff; }
+.sec-r { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+/* list views (1 Dec 2026): the View button, List, Big icons, Small icons and Details */
+.vbar { display: flex; justify-content: flex-end; margin-top: -4px; }
+.vbtn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--fill); color: var(--ink-2); font-size: 12.5px; font-weight: 600; padding: 5px 11px 5px 9px; border-radius: 999px; }
+.vbtn .ic { width: 16px; height: 16px; }
+.jobs.v-list { display: flex; flex-direction: column; gap: 6px; }
+.jline, .jtile { background: var(--surface); box-shadow: var(--e1); border: 0; text-align: left; min-width: 0; }
+.jline { display: flex; align-items: center; gap: 10px; padding: 8px 10px; width: 100%; border-radius: 14px; }
+.jline .j-ic { width: 32px; height: 32px; border-radius: 10px; }
+.l-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.l-main b { font-family: var(--font-display); font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-sub { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-st { flex: none; max-width: 42%; display: flex; justify-content: flex-end; min-width: 0; }
+.l-st .chip, .l-st .next { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-st .chip, .t-st .next { max-width: 100%; white-space: normal; text-align: center; line-height: 1.25; }
+.jobs.v-big { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: stretch; }
+.jobs.v-small { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; align-items: stretch; }
+.jtile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 10px; border-radius: var(--r); position: relative; }
+.jtile.big .j-ic { width: 64px; height: 64px; border-radius: 20px; }
+.jtile.big .j-ic .ic { width: 30px; height: 30px; }
+.jtile b { font-family: var(--font-display); font-weight: 600; font-size: 14.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; max-width: 100%; }
+.jtile.small { padding: 10px 6px; gap: 6px; }
+.jtile.small b { font-size: 12.5px; }
+.t-s { font-size: 12px; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-st { max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: auto; }
+.t-dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+.jline:active, .jtile:active { transform: scale(.985); }
+.jline.mine, .jtile.mine { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--brand) 30%, transparent), var(--e1); }
+.jline.late, .jtile.late { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bad) 50%, transparent), var(--e1); }
+.jline.mine .j-ic, .jtile.mine .j-ic { background: linear-gradient(180deg, var(--crimson-hi), var(--brand)); color: #fff; }
+.jtbl .tbl tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.jtbl .tbl td .chip, .jtbl .tbl td .next { vertical-align: middle; margin-right: 4px; }
 .j-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .j-t1 { display: flex; align-items: baseline; gap: 8px; }
 .j-t1 b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; letter-spacing: -.01em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1166,7 +1198,7 @@ const stNext = j => (typeSt(j) || ST[j.status] || ST.CLOSED).next;
 const stWho = j => (ST[j.status] || ST.CLOSED).who;
 
 /* ---------- live state ---------- */
-const UI = { shared: 'connecting', uid: null, tab: 'todo', sheet: null, store: 'connecting', canWrite: null, q: '', filter: 'open', invLoc: 'ALL', iq: '', drafts: {}, report: 'dash', traceq: '', auditq: '', consBy: 'customer', jobLimit: PAGE, tabId: 'T' + Math.random().toString(36).slice(2, 10), lastWrite: {}, opener: null };
+const UI = { shared: 'connecting', uid: null, tab: 'todo', sheet: null, store: 'connecting', canWrite: null, q: '', wq: '', filter: 'open', invLoc: 'ALL', iq: '', drafts: {}, report: 'dash', traceq: '', auditq: '', consBy: 'customer', jobLimit: PAGE, tabId: 'T' + Math.random().toString(36).slice(2, 10), lastWrite: {}, opener: null };
 let JOBS = [], JOBS_OPEN = [], JOBS_RECENT = [], ALL_LOADED = false;
 let PARTS = {}, LINES = [], ADJ = [], LEGACY = [];
 let SETTINGS = { rate: DEFAULT_RATE }, POLICY = { autoMaxValue: 100, autoMaxQty: 5 };
@@ -1264,6 +1296,10 @@ const jobQty = j => j.dispatch && j.dispatch.items ? sum(j.dispatch.items, t => 
 
 /* ---------- icons ---------- */
 const ICONS = {
+  /* the list views (1 Dec 2026) */
+  vcards: '<rect x="4" y="4.5" width="16" height="6.5" rx="2"/><rect x="4" y="13" width="16" height="6.5" rx="2"/>',
+  vbig: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
+  vsmall: '<rect x="4" y="4" width="4.2" height="4.2" rx="1"/><rect x="9.9" y="4" width="4.2" height="4.2" rx="1"/><rect x="15.8" y="4" width="4.2" height="4.2" rx="1"/><rect x="4" y="9.9" width="4.2" height="4.2" rx="1"/><rect x="9.9" y="9.9" width="4.2" height="4.2" rx="1"/><rect x="15.8" y="9.9" width="4.2" height="4.2" rx="1"/><rect x="4" y="15.8" width="4.2" height="4.2" rx="1"/><rect x="9.9" y="15.8" width="4.2" height="4.2" rx="1"/><rect x="15.8" y="15.8" width="4.2" height="4.2" rx="1"/>',
   wallet: '<path d="M5 8V7a2.5 2.5 0 0 1 2.5-2.5H17V8"/><rect x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M15.5 13.75h2"/>',
   moon: '<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/>',
@@ -3985,14 +4021,16 @@ function svcRow(j, me, mine, tone) {
       <span class="j-t3">${mine && stNext(j) ? `<span class="next">${esc(stNext(j))}${ic('chev')}</span>` : stChip(j)}${slaChip(j)}</span></span></button>`;
 }
 /* multi-part requests waiting for the Team Leader show as ONE card (the group); everything else as its own card */
-function todoRows(jobs, me) {
+function todoEntries(jobs) {
   const seen = new Set(), out = [];
   for (const j of jobs) {
-    if (j.grp && j.status === 'TL') { if (seen.has(j.grp)) continue; seen.add(j.grp); out.push(groupCard(j.grp, me)); }
-    else out.push(jobRow(j, me));
+    if (j.grp && j.status === 'TL') { if (seen.has(j.grp)) continue; seen.add(j.grp); out.push({ grp: j.grp }); }
+    else out.push({ j });
   }
-  return out.join('');
+  return out;
 }
+function todoRows(jobs, me) { return todoEntries(jobs).map(e => e.grp ? groupCard(e.grp, me) : jobRow(e.j, me)).join(''); }   /* the cards, as before */
+const todoBox = (jobs, me) => jobsBox(todoEntries(jobs), e => e.grp ? groupCard(e.grp, me) : jobRow(e.j, me), e => e.grp ? groupInfo(e.grp, me) : jobInfo(e.j, me));
 function groupCard(grp, me) {
   const sibs = JOBS.filter(j => j.grp === grp).sort((a, b) => a.createdAt - b.createdAt), j0 = sibs[0];
   if (!j0) return '';
@@ -4005,10 +4043,65 @@ function groupCard(grp, me) {
       <span class="j-t3"><span class="next">${pending} to approve${ic('chev')}</span></span></span>
   </button>`;
 }
+/* ---------- list views (1 Dec 2026, Mohamed): every request list (To do, Approvals, Repairs, All requests, My requests,
+   Cash charge) can show as Cards (as before), List, Big icons, Small icons or Details (a table). Each person picks it with
+   the View button next to the list, separately for each screen (role + tab), and the choice is kept on that phone ---------- */
+const VIEWS = [['cards', 'Cards', 'Every detail, as before'], ['list', 'List', 'One short line per part'], ['big', 'Big icons', 'Big tiles, two in a row on a phone'], ['small', 'Small icons', 'Small tiles, three in a row on a phone'], ['table', 'Details', 'A table with columns']];
+const VIEW_IC = { cards: 'vcards', list: 'list', big: 'vbig', small: 'vsmall', table: 'sheet' };
+const VIEW_KEY = 'spms-views';
+let VIEW_MEM = {};
+const viewScreen = (me, tab) => `${me ? (isWsLead(me) ? 'WSL' : me.role) : ''}:${tab || UI.tab}`;
+function viewMap() { try { const m = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (m && typeof m === 'object') return m; } catch (e) { /* use this visit's copy */ } return VIEW_MEM; }
+function viewOf(tab) { const v = viewMap()[viewScreen(ME(), tab)]; return VIEWS.some(x => x[0] === v) ? v : 'cards'; }
+function setView(v, tab) { const m = Object.assign({}, viewMap()); m[viewScreen(ME(), tab)] = v; VIEW_MEM = m; try { localStorage.setItem(VIEW_KEY, JSON.stringify(m)); } catch (e) { /* this visit only */ } }
+const viewBtn = () => { const v = viewOf(), l = VIEWS.find(x => x[0] === v)[1]; return `<button type="button" class="vbtn" data-a="sheet" data-s="views" aria-label="View: ${l}. Change how this list looks">${ic(VIEW_IC[v], 'sm')}<span>View</span></button>`; };
+/* a request list in this screen's view: card(x) draws today's card, info(x) the plain facts for the other views */
+function jobsBox(xs, card, info) {
+  const v = viewOf();
+  if (v === 'cards') return `<div class="jobs">${xs.map(card).join('')}</div>`;
+  const ms = xs.map(info).filter(Boolean);
+  if (v === 'table') return jobTable(ms);
+  return `<div class="jobs v-${v}">${ms.map(m => v === 'list' ? jobLine(m) : jobTile(m, v)).join('')}</div>`;
+}
+/* the plain facts of one card: the same title, part, quantity, person and step as the card shows */
+function jobInfo(j, me) {
+  const mine = myTurn(j, me), late = isLate(j);
+  const tone = late ? 'bad' : !isOpenStatus(j.status) ? (j.status === 'CLOSED' ? 'ok' : j.status === 'REJECTED' ? 'bad' : '') : (ST[j.status] || {}).tone || '';
+  const m = { s: 'job', id: j.id, req: j.id, mine, late, tone, urgent: j.urgency === 'urgent' && isOpenStatus(j.status), when: j.updatedAt,
+    step: mine && stNext(j) ? `<span class="next">${esc(stNext(j))}${ic('chev')}</span>` : stChip(j), flags: lateChip(j) + slaChip(j) };
+  if (j.type === 'ret') { const n = jobQty(j), pns = new Set((j.items || []).map(t => t.pn)).size; return Object.assign(m, { icon: ST_IC[j.status] || 'ret', title: j.desc || 'Return to the Main Hub', pn: `${pns} part number${pns === 1 ? '' : 's'}`, qty: `${n} part${n === 1 ? '' : 's'}`, who: me.role !== 'TECH' ? j.techName : '', flags: '' }); }
+  if (isSvc(j)) return Object.assign(m, { icon: ST_IC[j.status] || 'wallet', title: j.work || 'Chargeable case', pn: j.machine || '–', qty: '', who: me.role !== 'TECH' ? j.techName : j.scn || '', flags: slaChip(j) });
+  const who = isCustPart(j) ? `Customer · ${j.customer || ''}` : j.type === 'wsadd' ? `Workshop · ${j.byName || ''}` : j.type === 'rep' ? `${j.techName}’s van` : j.type === 'hubrep' ? `${j.xfer ? 'To' : 'Refill ·'} ${HUB_NAME[j.to] || j.to}` : me.role !== 'TECH' ? j.techName : j.scn || '';
+  return Object.assign(m, { icon: j.type === 'rep' ? 'van' : ST_IC[j.status] || 'box', title: j.desc || partName(j.pn) || (j.type === 'rep' ? 'Van restock' : 'Request'), pn: j.pn, pnTag: true, qty: '× ' + jobQty(j), who });
+}
+function groupInfo(grp, me) {
+  const sibs = JOBS.filter(j => j.grp === grp).sort((a, b) => a.createdAt - b.createdAt), j0 = sibs[0];
+  if (!j0) return null;
+  const pending = sibs.filter(j => j.status === 'TL').length;
+  return { s: 'group', id: grp, req: j0.id, mine: true, late: false, tone: 'amber', urgent: false, when: j0.updatedAt, icon: 'box', title: `Request · ${sibs.length} parts`,
+    pn: sibs.slice(0, 3).map(x => x.pn).join(', ') + (sibs.length > 3 ? ' …' : ''), qty: `${sibs.length} parts`, who: j0.forVan ? 'van stock' : j0.forHub ? 'hub stock' : me.role !== 'TECH' ? j0.techName : j0.scn || '',
+    step: `<span class="next">${pending} to approve${ic('chev')}</span>`, flags: '' };
+}
+const jobPn = m => m.pnTag ? `<span class="mono">${esc(m.pn)}</span>` : esc(m.pn || '');
+const jobLine = m => `<button class="jline ${m.mine ? 'mine' : ''} ${m.late ? 'late' : ''}" data-a="sheet" data-s="${m.s}" data-id="${esc(m.id)}">
+    <span class="j-ic ${m.tone ? 't-' + m.tone : ''}">${ic(m.icon, 'sm')}</span>
+    <span class="l-main"><b>${esc(m.title)}</b><span class="l-sub">${[jobPn(m), esc(m.qty || ''), esc(m.who || '')].filter(Boolean).join(' · ')}</span></span>
+    ${m.urgent ? '<span class="pill p1">Urgent</span>' : ''}<span class="l-st">${m.step}</span></button>`;
+const jobTile = (m, v) => `<button class="jtile ${v} ${m.mine ? 'mine' : ''} ${m.late ? 'late' : ''}" data-a="sheet" data-s="${m.s}" data-id="${esc(m.id)}" title="${esc(m.title)}">
+    <span class="j-ic ${m.tone ? 't-' + m.tone : ''}">${ic(m.icon)}</span><b>${esc(m.title)}</b>
+    ${v === 'big' ? `<span class="t-s">${jobPn(m)}</span><span class="t-s">${esc([m.qty, m.who].filter(Boolean).join(' · '))}</span>${m.urgent ? '<span class="pill p1">Urgent</span>' : ''}<span class="t-st">${m.step}${m.flags}</span>`
+      : m.urgent || m.late ? `<span class="t-dot" aria-label="${m.late ? 'Overdue' : 'Urgent'}"></span>` : ''}</button>`;
+const jobTable = ms => `<div class="tbl-wrap jtbl"><table class="tbl"><thead><tr><th>Request</th><th>Part</th><th>Part no.</th><th>Qty</th><th>Who</th><th>Step</th><th>Updated</th></tr></thead><tbody>${ms.map(m =>
+  `<tr class="${m.mine ? 'mine' : ''} ${m.late ? 'flag' : ''}" data-a="sheet" data-s="${m.s}" data-id="${esc(m.id)}" tabindex="0"><td class="mono">${esc(m.req)}</td><td class="wrap"><b>${esc(m.title)}</b>${m.urgent ? ' <span class="pill p1">Urgent</span>' : ''}</td><td>${jobPn(m)}</td><td>${esc(m.qty || '')}</td><td>${esc(m.who || '')}</td><td>${m.step}${m.flags}</td><td class="muted">${rel(m.when)}</td></tr>`).join('')}</tbody></table></div>`;
+
 function greet() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 const firstName = me => /^Test /.test(me.name) ? ROLE[me.role] : me.name.split(' ')[0];
 const alertBox = (tone, icon, title, text, btn) => `<div class="alert ${tone}"><span class="lead ${tone}">${ic(icon, 'sm')}</span><div class="main"><b>${title}</b>${text ? `<span class="s">${text}</span>` : ''}</div>${btn || ''}</div>`;
 
+function todoList(me, todo) {
+  const sorted = me.role === 'TL' && todo.length > 1 ? '<span class="t3 muted">Oldest first</span>' : '';
+  return todo.length ? `<section class="blk"><div class="sec-h"><h2>${me.role === 'TL' ? 'Requests' : 'Your next steps'}</h2><span class="sec-r">${sorted}${viewBtn()}</span></div>${todoBox(todo, me)}</section>` : '';
+}
 function todoView(me) {
   const todo = myTodo(me), all = myJobs(me);
   let alerts = '';
@@ -4040,9 +4133,24 @@ function todoView(me) {
     const pa = pendingAdj(me);
     if (pa.length) adj = `<section class="blk"><div class="sec-h"><h2>Stock changes</h2><span class="t3 muted">${pa.length}</span></div><div class="list">${pa.map(a => `<button class="row" data-a="sheet" data-s="adj" data-id="${esc(a.id)}"><span class="lead warn">${ic('edit', 'sm')}</span><div class="main"><div class="t1">${tag(a.pn)} ${esc(adjText(a))}</div><div class="t3">${esc(a.reason)} · ${esc(a.by)} · ${rel(a.at)}</div></div><span class="chev">${ic('chev', 'sm')}</span></button>`).join('')}</div></section>`;
   }
-  const sorted = me.role === 'TL' && todo.length > 1 ? '<span class="t3 muted">Oldest first</span>' : '';
-  const list = todo.length ? `<section class="blk"><div class="sec-h"><h2>${me.role === 'TL' ? 'Requests' : 'Your next steps'}</h2>${sorted}</div><div class="jobs">${todoRows(todo, me)}</div></section>` : '';
-  return `${homeCard(me, n)}${me.role === 'TECH' ? budgetCard(me.id) : ''}${quick(quickFor(me))}${pushBanner()}${alerts ? `<div class="blk">${alerts}</div>` : ''}${adj}${list}`;
+  const list = todoList(me, todo);
+  /* the Workshop's To do has a search box: it finds any part the Workshop has, not only the next steps (Mohamed, 30 Nov 2026) */
+  const body = me.role === 'WS' ? `${searchBox('wq', 'wq', 'Search part, serial, request, SCN', UI.wq)}<div id="live-wsq">${wsqList(me, list)}</div>` : list;
+  return `${homeCard(me, n)}${me.role === 'TECH' ? budgetCard(me.id) : ''}${quick(quickFor(me))}${pushBanner()}${alerts ? `<div class="blk">${alerts}</div>` : ''}${adj}${body}`;
+}
+/* Workshop To do search: empty box → the next steps as before; text → every part the Workshop sees (open and finished)
+   whose name, part number, serial, request, SCN, machine, engineer or customer matches: the ones waiting for you first, in
+   the To do order, then the others (open before finished, newest first) */
+const wsqText = j => [jobText(j), partName(j.pn), j.byName, j.custRef, (j.src || {}).from].join(' ').toLowerCase();
+function wsqList(me, list) {
+  const q = String(UI.wq || '').trim().toLowerCase();
+  if (!q) return list != null ? list : todoList(me, myTodo(me));
+  const hit = j => wsqText(j).includes(q);
+  const all = myTodo(me).filter(hit).concat(myJobs(me).filter(j => hit(j) && !myTurn(j, me))
+    .sort((a, b) => (isOpenStatus(b.status) - isOpenStatus(a.status)) || ((+b.updatedAt || 0) - (+a.updatedAt || 0))));
+  const shown = all.slice(0, 50);
+  const more = allLoaded() ? '' : `<button class="btn sec block" data-a="older">${ic('clock', 'sm')}Load older requests</button>`;
+  return `<section class="blk"><div class="sec-h"><h2>Search results</h2><span class="sec-r"><span class="t3 muted">${all.length}</span>${viewBtn()}</span></div>${shown.length ? jobsBox(shown, j => jobRow(j, me), j => jobInfo(j, me)) : emptyBox('No matches', 'Try another search.')}${all.length > shown.length ? `<p class="note">Showing 50 of ${all.length}. Type more to narrow it.</p>` : ''}${more}</section>`;
 }
 
 const FILTERS = [['open', 'Open'], ['closed', 'Completed'], ['rejected', 'Rejected'], ['all', 'All']];
@@ -4054,6 +4162,7 @@ function allView(me) {
   return `
     <div class="filters" role="group" aria-label="Filter">${FILTERS.map(([v, l]) => `<button class="${f === v ? 'on' : ''}" aria-pressed="${f === v}" data-a="filter" data-v="${v}">${l}<span class="n">${cnt[v]}</span></button>`).join('')}</div>
     ${searchBox('q', 'q', 'Search part, SCN, machine, serial', UI.q)}
+    <div class="vbar">${viewBtn()}</div>
     <div id="live-all">${allList(me)}</div>`;
 }
 function allList(me) {
@@ -4061,7 +4170,7 @@ function allList(me) {
   const all = myJobs(me).filter(j => inFilter(j, f) && (!q || jobText(j).includes(q)));
   const shown = all.slice(0, 200);
   const more = allLoaded() ? '' : `<button class="btn sec block" data-a="older">${ic('clock', 'sm')}Load older requests</button>`;
-  return `${shown.length ? `<div class="jobs">${shown.map(j => jobRow(j, me)).join('')}</div>` : emptyBox(q ? 'No matches' : 'Nothing here', q ? 'Try another search.' : '')}${all.length > shown.length ? `<p class="note">Showing 200 of ${all.length}. Search to narrow it.</p>` : ''}${more}`;
+  return `${shown.length ? jobsBox(shown, j => jobRow(j, me), j => jobInfo(j, me)) : emptyBox(q ? 'No matches' : 'Nothing here', q ? 'Try another search.' : '')}${all.length > shown.length ? `<p class="note">Showing 200 of ${all.length}. Search to narrow it.</p>` : ''}${more}`;
 }
 
 /* ---------- Service Coordinator: cash-charge cases (17 Nov 2026) ---------- */
@@ -4069,9 +4178,9 @@ function allList(me) {
    (No return). Read only: the coordinator updates the cash charge case outside SPMS. */
 function ccView() {
   const me = ME(), todo = JOBS.filter(j => isSvc(j) && j.status === 'SC_CONF' && myTurn(j, me)).sort((a, b) => (+a.updatedAt || 0) - (+b.updatedAt || 0));
-  const conf = todo.length ? `<section class="blk"><div class="sec-h"><h2>To confirm · ${todo.length}</h2></div><div class="jobs">${todo.map(j => svcRow(j, me, true, '')).join('')}</div></section>` : '';
+  const conf = todo.length ? `<section class="blk"><div class="sec-h"><h2>To confirm · ${todo.length}</h2><span class="sec-r">${viewBtn()}</span></div>${jobsBox(todo, j => svcRow(j, me, true, ''), j => jobInfo(j, me))}</section>` : '';
   return `${conf}<button class="btn sec block" data-a="ccxl">${ic('download', 'sm')}Download Excel · all cases</button>
-  ${searchBox('ccq', 'ccq', 'Search part, SCN, machine, serial, engineer', UI.ccq || '')}<div id="live-cc">${ccList()}</div>`;
+  ${searchBox('ccq', 'ccq', 'Search part, SCN, machine, serial, engineer', UI.ccq || '')}${todo.length ? '' : `<div class="vbar">${viewBtn()}</div>`}<div id="live-cc">${ccList()}</div>`;
 }
 /* every cash-charge case: parts sent back or left with the customer, and chargeable cases with no part (22 Nov 2026) */
 const ccAny = j => ccCase(j) || svcCase(j);
@@ -4081,7 +4190,14 @@ function ccList() {
   const all = JOBS.filter(ccAny).filter(j => !q || jobText(j).includes(q)).sort((a, b) => ccAt(b) - ccAt(a));
   const shown = all.slice(0, 200);
   const more = allLoaded() ? '' : `<button class="btn sec block" data-a="older">${ic('clock', 'sm')}Load older requests</button>`;
-  return `${shown.length ? `<div class="jobs">${shown.map(ccRow).join('')}</div>` : emptyBox(q ? 'No matches' : 'No cash-charge cases yet', q ? 'Try another search.' : 'When an engineer sends back a cash-charge part, or leaves it with the customer, it shows here with the Delivery Note photo. A chargeable case with no part shows here once the Team Leader approves it.')}${all.length > shown.length ? `<p class="note">Showing 200 of ${all.length}. Search to narrow it.</p>` : ''}${more}`;
+  return `${shown.length ? jobsBox(shown, ccRow, ccInfo) : emptyBox(q ? 'No matches' : 'No cash-charge cases yet', q ? 'Try another search.' : 'When an engineer sends back a cash-charge part, or leaves it with the customer, it shows here with the Delivery Note photo. A chargeable case with no part shows here once the Team Leader approves it.')}${all.length > shown.length ? `<p class="note">Showing 200 of ${all.length}. Search to narrow it.</p>` : ''}${more}`;
+}
+function ccInfo(j) {
+  if (isSvc(j)) return Object.assign(jobInfo(j, ME()), { mine: false, tone: j.status === 'CLOSED' ? 'ok' : '', step: stChip(j) });
+  const r = j.ret;
+  return { s: 'job', id: j.id, req: j.id, mine: false, late: false, tone: r.noReturn ? 'warn' : 'ok', urgent: false, when: +r.dnAt || j.updatedAt, icon: r.noReturn ? 'pin' : 'ret',
+    title: r.name || j.desc || partName(r.pn) || 'Part', pn: r.pn, pnTag: true, qty: r.sn ? 'SN ' + r.sn : '× ' + (r.qty || 1), who: j.techName || '',
+    step: `<span class="pill">${r.noReturn ? 'No return · left with the customer' : 'Sent to Stock'}</span>`, flags: '' };
 }
 function ccRow(j) {
   if (isSvc(j)) return svcRow(j, ME(), false, j.status === 'CLOSED' ? 'ok' : '');
@@ -5366,6 +5482,13 @@ SH.sent = (d, p) => {
   return { title: j.status === 'CANCELLED' ? 'Request cancelled' : 'Request sent', sub: j.status === 'CANCELLED' ? 'Removed from the Team Leader’s list' : tlHears(),
     body: `<div class="card sentcard"><span class="em-ic${j.status === 'CANCELLED' ? ' off' : ''}">${ic(j.status === 'CANCELLED' ? 'ban' : 'check')}</span><b>${j.status === 'CANCELLED' ? 'Cancelled' : 'Sent to the Team Leader'}</b><span class="chips" style="justify-content:center">${tag(j.pn)}<b class="num">× ${jobQty(j)}</b>${j.urgency === 'urgent' && j.status !== 'CANCELLED' ? '<span class="pill p1">Urgent</span>' : ''}</span>${j.desc ? `<span class="ink2">${esc(j.desc)}</span>` : ''}</div>`,
     foot: `${canCancel ? `<button class="btn danger" data-a="sentCancel" data-id="${esc(j.id)}">Cancel request</button>` : ''}<button class="btn" data-a="close">Done</button>` };
+};
+/* View: how this screen's request list looks (1 Dec 2026), kept on this phone */
+SH.views = () => {
+  const v = viewOf();
+  return { title: 'View', sub: 'How this list looks · for this screen, on this phone',
+    body: `<div class="opts">${VIEWS.map(([k, l, t]) => `<button type="button" class="opt ${k === v ? 'on' : ''}" aria-pressed="${k === v}" data-a="pickView" data-v="${k}"><span class="radio"></span><span class="lead info">${ic(VIEW_IC[k], 'sm')}</span><span class="main"><span class="t1">${l}</span><span class="t2">${t}</span></span></button>`).join('')}</div>`,
+    foot: `<button class="btn" data-a="close">Done</button>` };
 };
 SH.profile = () => {
   const me = ME();
@@ -8382,6 +8505,7 @@ const A = {
   sheet(ds) { openSheet(ds.s, { id: ds.id }); },
   newHub() { openSheet('new'); UI.sheet.d.forVan = 'hub'; renderSheet(); },
   close() { closeSheet(); },
+  pickView(ds) { setView(ds.v); closeSheet(); render(); },
   set(ds) { const d = sd(); if (ds.k === 'mode' && d.mode !== ds.v) delete d.reason; if (ds.k === 'line' && d.line !== ds.v) d.uqty = 1; d[ds.k] = ds.v; (d._picked = d._picked || {})[ds.k] = 1; d._err = ''; d._confirm = null; renderSheet(); },
   step(ds) { const d = sd(); d[ds.k] = Math.min(99, Math.max(1, (+d[ds.k] || 1) + +ds.delta)); renderSheet(); },
   stepMax(ds) { const d = sd(); d[ds.k] = Math.min(+ds.max, Math.max(+ds.min, (+d[ds.k] || 0) + +ds.delta)); renderSheet(); },
@@ -8521,6 +8645,7 @@ document.addEventListener('click', e => {
 function liveSearch(k) {
   const me = ME(); if (!me) return;
   if (k === 'q') { const c = $('#live-all'); if (c) c.innerHTML = allList(me); }
+  else if (k === 'wq') { const c = $('#live-wsq'); if (c) c.innerHTML = wsqList(me); }
   else if (k === 'ccq') { const c = $('#live-cc'); if (c) c.innerHTML = ccList(); }
   else if (k === 'iq') { const c = $('#live-inv'); if (c) c.innerHTML = invList(); }
   else if (k === 'auditq') { const c = $('#live-audit'); if (c) c.innerHTML = auditList(); }
