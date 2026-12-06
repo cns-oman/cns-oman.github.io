@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261201100633">
+<meta name="spms-build" content="20261206113340">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -1110,16 +1110,8 @@ const isCollect = j => !!(j && j.dispatch && j.dispatch.delivery === 'collect');
 const APP_URL = FIREBASE_BUILD ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://claude.ai/artifact/Y7qL8qB6YZ5cQtfvLRT3c4';   /* the link staff open; used in WhatsApp messages */
 const SESSION_KEY = 'spms-flow-session-v1', LAST_EMAIL = 'spms-last-email', LOCAL_KEY = 'spms-flow-local-v2', LEASE_KEY = 'spms-lease-v1';
 const HOUR = 36e5, DAY = 864e5;
-/* Parts sent for repair go to the Workshop together: at 08:00 Oman time (UTC+4) on the next working day (Sunday to
-   Thursday; Friday and Saturday are the weekend). Until then the Workshop doesn't see them. */
-const OMAN_MS = 4 * HOUR, WS_HOUR = 8;
-function nextWorkMorning(t) {
-  const d = new Date(+t + OMAN_MS); d.setUTCHours(WS_HOUR, 0, 0, 0);
-  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 5 || d.getUTCDay() === 6);
-  return d.getTime() - OMAN_MS;
-}
-const wsHeld = (j, now) => !!(j && j.status === 'WORKSHOP' && j.ret && +j.ret.wsAt > (now || Date.now()));
-const batchTxt = t => { const d = new Date(+t + OMAN_MS); return `08:00 ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} ${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}`; };
+/* Parts Stock sends for repair reach the Workshop at once (Mohamed, 6 Dec 2026). The morning repair batch (08:00 on
+   the next working day) is off: older parts still carry ret.wsAt, which only the Excel column Workshop batch shows. */
 /* older records say "Engineer"; the role is now called "Engineer" */
 const eng = s => String(s == null ? '' : s).replace(/\bTechnicians\b/g, 'Engineers').replace(/\btechnicians\b/g, 'engineers').replace(/\bTechnician\b/g, 'Engineer').replace(/\btechnician\b/g, 'engineer');
 
@@ -1193,7 +1185,7 @@ const COLLECT_ST = {
 const DONE_STATES = ['CLOSED', 'REJECTED', 'CANCELLED'];
 const isOpenStatus = s => !DONE_STATES.includes(s);
 const typeSt = j => (isCollect(j) && (COLLECT_ST[stType(j)] || COLLECT_ST.req)[j.status]) || (TYPE_ST[stType(j)] || {})[j.status];
-const stLabel = j => wsHeld(j) ? 'In the next repair batch · ' + batchTxt(j.ret.wsAt) : (typeSt(j) || ST[j.status] || ST.CLOSED).label;
+const stLabel = j => (typeSt(j) || ST[j.status] || ST.CLOSED).label;
 const stNext = j => (typeSt(j) || ST[j.status] || ST.CLOSED).next;
 const stWho = j => (ST[j.status] || ST.CLOSED).who;
 
@@ -2349,7 +2341,6 @@ function stepOwner(j) {
 const isOwner = (o, me) => !o || isWsLead(me) || (o.id ? o.id === me.id : o.name === me.name);
 function myTurn(j, me) {
   me = me || ME(); if (!me) return false;
-  if (wsHeld(j)) return false;   /* waits for the morning repair batch */
   if (j.type === 'wsadd' && j.status === 'TL') return isWsLead(me);   /* a part the Workshop added: only the Workshop Team Leader approves it (25 Nov 2026) */
   if (stWho(j) === 'TM') return isTM(me);
   if (stWho(j) !== me.role) return false;
@@ -3057,10 +3048,10 @@ async function stockRoute(id, d) {
     const q = j.ret.qty || 1;
     const sendRep = d.replace === 'yes' && canReplace(j), repId = sendRep ? newId('REQ') : '', repTxt = repId ? ' · replacement sent to ' + j.techName : '';
     let doc;
-    if (route === 'repair') {   /* it reaches the Workshop with the other parts at 08:00 on the next working day */
-      ret.wsAt = nextWorkMorning(now);
-      doc = await saveJob(nextDoc(j, me, 'WORKSHOP', 'Sent to Workshop for repair', [note, 'In the repair batch at ' + batchTxt(ret.wsAt)].filter(Boolean).join(' · ') + repTxt, { ret, replacedBy: repId || '' }));
-      log({ t: 'Sent to workshop', pn: ret.pn, sn: ret.sn, qty: q, from: 'Stock', to: 'Workshop', ref: j.id, note: [note, 'Batch ' + batchTxt(ret.wsAt)].filter(Boolean).join(' · ') });
+    if (route === 'repair') {   /* it reaches the Workshop at once (the morning batch is off since 6 Dec 2026) */
+      delete ret.wsAt;
+      doc = await saveJob(nextDoc(j, me, 'WORKSHOP', 'Sent to Workshop for repair', note ? note + repTxt : repTxt.slice(3), { ret, replacedBy: repId || '' }));
+      log({ t: 'Sent to workshop', pn: ret.pn, sn: ret.sn, qty: q, from: 'Stock', to: 'Workshop', ref: j.id, note });
     }
     else {
       const label = { stock: 'Returned to stock (not used)', scrap: 'Scrapped (not repairable)', consume: 'Consumed' }[route];
@@ -3149,7 +3140,6 @@ async function wslDecide(id, d) {
 }
 async function wsAccept(id) {
   return jobStep(id, 'WORKSHOP', 'WS', async (j, me) => {
-    if (wsHeld(j)) throw E(`This part comes in the repair batch at ${batchTxt(j.ret.wsAt)}.`);
     const doc = await saveJob(nextDoc(j, me, 'REPAIRING', 'Accepted by Workshop', j.ret.sn ? `SN ${j.ret.sn}` : `× ${j.ret.qty || 1}`, { ws: { inAt: Date.now(), by: me.name, byId: me.id || '' } }));
     log({ t: 'Workshop received', pn: j.ret.pn, sn: j.ret.sn, qty: j.ret.qty || 1, from: j.type === 'wsadd' ? 'Added by the Workshop' : 'Stock', to: 'Workshop', ref: j.id });
     return doc;
@@ -3804,14 +3794,13 @@ const TABS = {
 const noVanMe = me => !!me && me.role === 'TECH' && !hasVan(me.id);
 const tabsFor = me => noVanMe(me) ? TABS.TECH.map(t => t[0] === 'van' ? ['van', 'My hub', 'hub'] : t) : isWsLead(me) ? TABS.WS.concat([['rep', 'Reports', 'chart'], ['cfg', 'Settings', 'gear']]) : TABS[me.role];
 const quickFor = me => noVanMe(me) ? [['sheet', 'new', 'plus', 'New request', 1], SVC_QA, ['tab', 'van', 'hub', 'My hub'], ['tab', 'all', 'list', 'My requests']] : QUICK[me.role] || [];
-/* the Workshop sees parts sent for repair only from 08:00 on the next working day (the morning batch) */
 function myJobs(me) { return me.role === 'TECH' ? JOBS.filter(j => j.techId === me.id) : me.role === 'WS' ? JOBS.filter(j => wsSees(j, me)) : JOBS; }
-/* the Workshop sees the parts sent to it (from the morning batch on), every part the Workshop accepted, and the parts it
+/* the Workshop sees the parts sent to it (at once, since 6 Dec 2026), every part the Workshop accepted, and the parts it
    added itself (waiting for the Workshop Team Leader, or rejected). Every Workshop member sees every accepted part, not
    only the ones he accepted (Mohamed, 30 Nov 2026). The Workshop Team Leader also sees every added part (16 Nov 2026). */
 function wsSees(j, me) {
   if (j.type === 'wsadd' && (isWsLead(me) || j.byId === me.id)) return true;
-  if (j.status === 'WORKSHOP') return !wsHeld(j) && inMyHub(stepHub(j), me);
+  if (j.status === 'WORKSHOP') return inMyHub(stepHub(j), me);
   return !!j.ws;
 }
 function myTodo(me) {
@@ -4771,7 +4760,7 @@ function actionForm(j, me, d) {
         ? fld(`Send ${esc(j.techName)} a replacement?`, segBtns(d, 'replace', [['no', 'No'], ['yes', 'Yes']]), 'A new one of the same part, sent straight to the engineer.')
           + (d.replace === 'yes' ? `${fld('Replacement sent from', hubSeg(d, 'repFrom'))}${inp(d, 'repSn', 'Serial number of the replacement *', 'As printed on the part', { mono: true, hint: 'If this serial number is in the inventory, it is taken from there.' })}${deliveryField(d, j.techName)}` : '')
         : '';
-      return { form: box(`<p style="margin:0">${r.type === 'defective' ? 'Defective' : 'Unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> is at Stock.</p>${segBtns(d, 'route', opts)}${d.route === 'stock' ? fld('Put into', hubSeg(d, 'hub')) + binField(d, 'bin') : ''}${d.route === 'repair' ? `<div class="infobox">${ic('clock', 'sm')} Repair parts go to the Workshop together. This one is in the batch at <b>${esc(batchTxt(nextWorkMorning(Date.now())))}</b> (next working day).</div>` : ''}${area(d, 'note', 'Note', 'Condition, fault notes')}${repSection}`), op: { label: d.replace === 'yes' && canReplace(j) ? 'Confirm & send replacement' : 'Confirm', cls: ['scrap', 'consume'].includes(d.route) ? 'danger' : '', danger: true, yes: d.route === 'scrap' ? 'Yes, scrap it' : 'Yes, consume it', check: () => checkRoute(j, d), run: () => stockRoute(j.id, d) } };
+      return { form: box(`<p style="margin:0">${r.type === 'defective' ? 'Defective' : 'Unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> is at Stock.</p>${segBtns(d, 'route', opts)}${d.route === 'stock' ? fld('Put into', hubSeg(d, 'hub')) + binField(d, 'bin') : ''}${area(d, 'note', 'Note', 'Condition, fault notes')}${repSection}`), op: { label: d.replace === 'yes' && canReplace(j) ? 'Confirm & send replacement' : 'Confirm', cls: ['scrap', 'consume'].includes(d.route) ? 'danger' : '', danger: true, yes: d.route === 'scrap' ? 'Yes, scrap it' : 'Yes, consume it', check: () => checkRoute(j, d), run: () => stockRoute(j.id, d) } };
     }
     case 'WORKSHOP':
       return { form: box(`<p style="margin:0">Confirm the Workshop received <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> arrived.</p>`), op: { label: 'Accept part', run: () => wsAccept(j.id) } };
@@ -6439,10 +6428,34 @@ function sioByPart(rows) {
   return [...m.values()].map(x => Object.assign(x, { net: x.in - x.out, now: hub ? qtyAt(hub, x.pn) : sum(HUBS, h => qtyAt(h, x.pn)) })).sort((a, b) => (b.in + b.out) - (a.in + a.out) || a.pn.localeCompare(b.pn));
 }
 const sioWhere = () => sioHub() ? HUB_NAME[sioHub()] : 'all hubs';
+/* Spare parts out and in (Mohamed, 5 Dec 2026): in Stock in & out, one row for each part sent out for a machine (a request
+   for a machine, or a part used from the van): Date Out = when it left Stock, the hub shelf or the van (dispatch.at);
+   Date In = when Stock received the part that came back (ret.hubAt). Same period, Where (the request's hub) and search
+   as the rest of the report. Van stock and hub stock requests, refills and Workshop parts are only in Moves. */
+const SPIO_HEAD = ['Part Number', 'Description', 'Serial No', 'Date Out', 'Date In', 'Return Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Engineer Comments/Error Description'];
+const spioOut = j => (j.dispatch && +j.dispatch.at) || 0;
+const spioIn = j => (j.ret && +j.ret.hubAt) || 0;
+const spioIs = j => (j.type === 'req' && !j.forVan && !j.forHub) || j.type === 'van';
+function spioCells(j) {
+  const d = j.dispatch || {}, its = d.items || [], r = j.ret || {}, pn = (its[0] || {}).pn || j.pn;
+  const sns = its.map(t => t.sn).filter(Boolean);
+  return [pn, j.desc || partName(pn) || '', sns.length ? sns.join(', ') : '× ' + jobQty(j), fmtD(spioOut(j)), r.noReturn ? 'No return' : fmtD(spioIn(j)),
+    j.ret ? (r.sn || (r.noReturn ? '' : '× ' + (r.qty || 1))) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || ''];
+}
+function spioRows(jobs) {
+  const r = wspRange('sioMode'), hub = sioHub(), q = String(UI.sioq || '').trim().toLowerCase(), inR = t => t >= r.start && t < r.end;
+  return jobs.filter(j => spioIs(j) && spioOut(j) && (!hub || j.hub === hub) && (inR(spioOut(j)) || (spioIn(j) && inR(spioIn(j))))
+    && (!q || [j.id].concat(spioCells(j)).join(' ').toLowerCase().includes(q))).sort((a, b) => spioOut(b) - spioOut(a));
+}
+function spioTable() {
+  const rows = spioRows(JOBS);
+  return `<section class="blk"><div class="sec-h"><h2>Spare parts out and in</h2><span class="t3 muted">${rows.length}</span></div>${tbl(SPIO_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${spioCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : i === 11 || i === 1 ? 'wrap' : ''}">${esc(c)}</td>`).join('')}</tr>`), 'No parts went out for a machine in this period.')}
+    ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${allLoaded() ? '' : '<p class="note">The screen uses the requests loaded on this device. The Excel file has them all.</p>'}</section>`;
+}
 function sioList() {
-  if (!ensureLedger()) return ledgerWait();
+  if (!ensureLedger()) return spioTable() + ledgerWait();
   const rows = sioRows(UI.ledger.rows), parts = sioByPart(rows), uIn = sum(rows.filter(x => x.d > 0), x => x.d), uOut = -sum(rows.filter(x => x.d < 0), x => x.d);
-  return `<div class="kpis">${kpi('Units in', uIn)}${kpi('Units out', uOut)}${kpi('Net', (uIn - uOut > 0 ? '+' : '') + (uIn - uOut))}${kpi('Moves', rows.length)}</div>
+  return `${spioTable()}<div class="kpis">${kpi('Units in', uIn)}${kpi('Units out', uOut)}${kpi('Net', (uIn - uOut > 0 ? '+' : '') + (uIn - uOut))}${kpi('Moves', rows.length)}</div>
     <section class="blk"><div class="sec-h"><h2>By part</h2></div>${tbl(['Part number', 'Part name', 'In', 'Out', 'Net', 'In stock now'], parts.slice(0, 300).map(x => `<tr><td class="mono">${esc(x.pn)}</td><td>${esc(partName(x.pn) || '')}</td><td class="r">${x.in}</td><td class="r">${x.out}</td><td class="r">${x.net > 0 ? '+' : ''}${x.net}</td><td class="r">${x.now}</td></tr>`), 'No stock moved in this period.')}</section>
     <section class="blk"><div class="sec-h"><h2>Moves</h2></div>${tbl(['When', 'In / out', 'Event', 'Part number', 'Serial / qty', 'From', 'To', 'By', 'Reference'], rows.slice(0, 300).map(({ e, d }) => `<tr><td>${esc(fmtDT(e.at))}</td><td>${d > 0 ? 'In' : 'Out'}</td><td>${esc(eng(e.t))}</td><td class="mono">${esc(e.pn)}</td><td class="mono">${esc(e.sn || '× ' + Math.abs(d))}</td><td>${esc(locName(e.from))}</td><td>${esc(locName(e.to))}</td><td>${esc(e.by || '')}</td><td class="mono">${esc(e.ref || '')}</td></tr>`), 'No stock moved in this period.')}
     ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${UI.ledger.more ? '<p class="note">The screen uses the newest 1,000 log entries. The Excel file uses the whole log.</p>' : ''}</section>`;
@@ -6451,8 +6464,8 @@ function repStockIo() {
   const r = wspRange('sioMode'), hub = sioHub();
   return `<div class="filters" role="group" aria-label="Period">${WSP_RANGES.map(([v, l]) => `<button class="${r.mode === v ? 'on' : ''}" aria-pressed="${r.mode === v}" data-a="sioMode" data-v="${v}">${l}</button>`).join('')}</div>
     <div class="two"><div class="fld"><label class="lbl" for="sio-hub">Where</label><select class="inp" id="sio-hub" data-sio="sioHub"><option value="">All hubs</option>${HUBS.map(h => `<option value="${esc(h)}" ${hub === h ? 'selected' : ''}>${esc(HUB_NAME[h] || h)}</option>`).join('')}</select></div>
-    <div class="fld"><label class="lbl" for="sio-q">Search</label><input class="inp" id="sio-q" data-q="sioq" value="${esc(UI.sioq || '')}" placeholder="Part number, name, serial, person, reference" autocomplete="off"></div></div>
-    <div class="card">${cardH('Stock in & out · ' + sioWhere() + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">In: parts put on a hub shelf (received, returned to stock, repaired and back in stock, a refill received). Out: parts taken off a hub shelf (to an engineer, a van, another hub, the Workshop or a repair, or removed). With All hubs, moves between two hubs are not counted.</span></div>
+    <div class="fld"><label class="lbl" for="sio-q">Search</label><input class="inp" id="sio-q" data-q="sioq" value="${esc(UI.sioq || '')}" placeholder="Part, serial, customer, machine, call, person" autocomplete="off"></div></div>
+    <div class="card">${cardH('Stock in & out · ' + sioWhere() + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">Spare parts out and in: one row for each part sent out for a machine (a request, or a part used from the van). Date Out: when it left Stock, the hub or the van. Date In: when Stock received the part that came back. Below, the units in and out of the hub shelves. In: parts put on a hub shelf (received, returned to stock, repaired and back in stock, a refill received). Out: parts taken off a hub shelf (to an engineer, a van, another hub, the Workshop or a repair, or removed). With All hubs, moves between two hubs are not counted.</span></div>
     <div id="live-sio" class="blk" style="gap:18px">${sioList()}</div>
     <button class="btn" data-a="sioExcel">${ic('download', 'sm')}Download Excel · stock in &amp; out</button>`;
 }
@@ -6461,8 +6474,9 @@ async function sioExcel() {
   const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
   if (sioBusy) return; sioBusy = true;
   try {
-    const rows = sioRows(await ledgerAll()), parts = sioByPart(rows), hub = sioHub();
+    const [led, jobs] = await Promise.all([ledgerAll(), allJobs()]), rows = sioRows(led), parts = sioByPart(rows), hub = sioHub();
     await saveSheets(`SPMS-stock-in-out-${hub || 'all-hubs'}-${ymd(Date.now())}.xlsx`, [
+      ['Spare parts out and in', SPIO_HEAD, spioRows(jobs).map(spioCells), { boxed: true }],
       ['By part', ['Part number', 'Part name', 'In', 'Out', 'Net', 'In stock now'], parts.map(x => [x.pn, partName(x.pn) || '', x.in, x.out, x.net, x.now])],
       ['Moves', ['When', 'In / out', 'Units', 'Event', 'Part number', 'Part name', 'Serial number', 'From', 'To', 'By', 'Reference', 'Note'], rows.map(({ e, d }) => [fmtDT(e.at), d > 0 ? 'In' : 'Out', Math.abs(d), eng(e.t), e.pn, partName(e.pn) || '', e.sn || '', locName(e.from), locName(e.to), e.by || '', e.ref || '', eng(e.note || '')])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
@@ -7142,6 +7156,31 @@ function repWsIo() {
 }
 
 /* ---------- Excel ---------- */
+/* Mohamed's format (5 Dec 2026): a black header row with white bold text, centred and wrapped, and thin borders on every
+   cell. The free SheetJS build writes no cell styles, so the saved file is opened with its zip tools (X.CFB), a header
+   style and a body style are added to styles.xml, and every cell of the chosen sheets gets one of them. */
+function xlsxBoxed(X, data, idxs) {
+  const cfb = X.CFB.read(new Uint8Array(data), { type: 'array' });
+  const ent = n => cfb.FileIndex[cfb.FullPaths.findIndex(p => p.endsWith(n))];
+  const dec = e => new TextDecoder().decode(e.content instanceof Uint8Array ? e.content : new Uint8Array(e.content));
+  const put = (e, x) => { e.content = new TextEncoder().encode(x); e.size = e.content.length; };
+  const st = ent('/xl/styles.xml'); if (!st) return data;
+  let s = dec(st);
+  const add = (tag, xml) => { let n = -1; s = s.replace(new RegExp('<' + tag + ' count="(\\d+)">([\\s\\S]*?)</' + tag + '>'), (m, c, inner) => { n = +c; return `<${tag} count="${n + 1}">${inner}${xml}</${tag}>`; }); if (n < 0) throw E('styles'); return n; };
+  const font = add('fonts', '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>');
+  const fill = add('fills', '<fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor indexed="64"/></patternFill></fill>');
+  const side = t => `<${t} style="thin"><color indexed="64"/></${t}>`;
+  const bord = add('borders', `<border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>`);
+  const head = add('cellXfs', `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="${bord}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`);
+  const body = add('cellXfs', `<xf numFmtId="0" fontId="0" fillId="0" borderId="${bord}" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>`);
+  put(st, s);
+  for (const i of idxs) {
+    const e = ent('/xl/worksheets/sheet' + (i + 1) + '.xml'); if (!e) continue;
+    put(e, dec(e).replace(/<c r="([A-Z]+)(\d+)"( s="\d+")?/g, (m, col, row) => `<c r="${col}${row}" s="${row === '1' ? head : body}"`).replace('<row r="1"', '<row r="1" ht="48" customHeight="1"'));
+  }
+  const out = X.CFB.write(cfb, { fileType: 'zip', type: 'array', compression: true });
+  return out instanceof Uint8Array ? out : new Uint8Array(out);
+}
 async function saveSheets(filename, sheets) {
   if (!DL) return toast('Excel download works in the published app.', 'bad');
   const X = await needXLSX(), wb = X.utils.book_new();
@@ -7151,7 +7190,10 @@ async function saveSheets(filename, sheets) {
     if (rows.length) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
     X.utils.book_append_sheet(wb, ws, name);
   }
-  savedToast(await DL.save({ filename, data: X.write(wb, { bookType: 'xlsx', type: 'array' }) }), 'Saved ' + filename);
+  let data = X.write(wb, { bookType: 'xlsx', type: 'array' });
+  const boxed = sheets.map((x, i) => x[3] && x[3].boxed ? i : -1).filter(i => i >= 0);
+  if (boxed.length) { try { data = xlsxBoxed(X, data, boxed); } catch (e) { /* keep the file without the styles */ } }
+  savedToast(await DL.save({ filename, data }), 'Saved ' + filename);
 }
 const REP_HEAD = ['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Weightage', 'Points', 'Came from', 'Request'];
 const repRow = j => [fmtDT(j.ws.doneAt), wsRep(j).name, j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), ptsOf(j.ret.pn), repPts(j), repFrom(j), j.id];
