@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261206113340">
+<meta name="spms-build" content="20261206161909">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -5003,10 +5003,11 @@ async function addPhotos(key, files) {
 function usePhotoNeeded(j, d) {
   return unitsOf(j).some((u, i) => u.kind === 'sn' ? ['used', 'doa'].includes(d['u' + i + '_out'] || 'used') : (d['u' + i + '_n'] == null ? u.qty : parseInt(d['u' + i + '_n'], 10)) > 0);
 }
+/* no camera-only setting (capture): the phone offers the camera or the gallery / files (Mohamed, 6 Dec 2026) */
 function photoField(d, key, label, need, o) {
   o = o || {}; const ph = d[key] || [], max = o.max || PHOTO_MAX;
   const thumbs = ph.length ? `<div class="thumbs">${ph.map((src, i) => `<div class="thumb"><img src="${src}" alt="photo ${i + 1}" data-a="photoView" role="button" tabindex="0"><button type="button" class="x" data-a="photoDel" data-k="${esc(key)}" data-i="${i}" aria-label="Remove photo">${ic('x', 'sm')}</button></div>`).join('')}</div>` : '';
-  const add = ph.length < max ? `<label class="btn sec" style="cursor:pointer;display:inline-flex">${ic('plus', 'sm')}${ph.length ? 'Add another photo' : 'Take or choose a photo'}<input class="vh" type="file" accept="image/*" capture="environment" data-photo="${esc(key)}"${max > 1 ? ' multiple' : ''}></label>` : '';
+  const add = ph.length < max ? `<label class="btn sec" style="cursor:pointer;display:inline-flex">${ic('plus', 'sm')}${ph.length ? 'Add another photo' : 'Take or choose a photo'}<input class="vh" type="file" accept="image/*" data-photo="${esc(key)}"${max > 1 ? ' multiple' : ''}></label>` : '';
   return fld(label + (need ? ' *' : ''), `${thumbs}${add}`, need && !ph.length ? (o.need || 'A photo of the part is required.') : need ? (o.ok || 'The Team Leader and Stock can see these.') : 'Optional. The Team Leader and Stock can see these.');
 }
 function photoStrip(list, label) {
@@ -8413,9 +8414,10 @@ function resetData() { unsubAll(); BUDGETS = {}; JOBS = []; JOBS_OPEN = []; JOBS
 /* Open fast (15 Nov 2026). A read from the server waits for the connection to Firebase, which on a phone that has just
    started SPMS (the Android app always starts fresh) can take 10 seconds or more. After 2.5 seconds SPMS uses the copy
    saved on this phone, if there is one, and opens; the server's answer still comes and is checked then (server = that
-   pending read; null when the answer already came from the server). No saved copy (a new phone, or an iPhone, which
-   keeps none): it waits for the server as before. A refused read (permission) is never replaced by the saved copy. */
+   pending read; null when the answer already came from the server). No saved copy (a new phone, or an iPhone whose
+   storage did not answer): it waits for the server as before. A refused read (permission) is never replaced by the saved copy. */
 const QUICK_MS = 2500;
+const IOS_NOCACHE = 'spms-ios-nocache', IOS_STORE_WAIT = 4000;   /* iPhone: this phone reads live (its storage did not answer) */
 function quickGet(ref, okSaved) {
   const server = ref.get();
   return new Promise((resolve, reject) => {
@@ -8848,8 +8850,18 @@ setInterval(() => { if (!ME() || UI.sheet) return; const a = document.activeElem
           fs = new window.firebase.firestore.Firestore(app, exp, { enableIndexedDbPersistence: none, enableMultiTabIndexedDbPersistence: none, clearPersistence: none });
         } catch (e) { console.error(e); UI.fbMode = false; UI.shared = 'none'; UI.offReason = 'dbname'; render(); return; }
       } else fs = window.firebase.firestore(app);
-      /* the offline copy is slow on iPhones and iPads (Safari's storage can stall the app), so they always read live */
-      if (!isIOS()) { try { fs.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) { /* offline cache optional */ } }
+      /* the offline copy (the data saved on the phone). It was off on iPhones and iPads, so they read everything from the
+         server on every open and were slow to open (Mohamed, 6 Dec 2026); it is on there too now, with a guard: if
+         Safari's storage doesn't answer within 4 seconds, that iPhone goes back to reading live (IOS_NOCACHE) and SPMS
+         reloads once. */
+      const ios = isIOS(); let iosOff = false;
+      if (ios) { try { iosOff = localStorage.getItem(IOS_NOCACHE) === '1'; } catch (e) { /* no storage: read live */ iosOff = true; } }
+      if (!iosOff) {
+        try {
+          let settled = false; const pp = fs.enablePersistence({ synchronizeTabs: true }); pp.then(() => { settled = true; }, () => { settled = true; });
+          if (ios) setTimeout(() => { if (settled) return; try { localStorage.setItem(IOS_NOCACHE, '1'); location.reload(); } catch (e) { /* can't remember it: no reload */ } }, IOS_STORE_WAIT);
+        } catch (e) { /* offline cache optional */ }
+      }
       FB = { app, cfg, auth: window.firebase.auth(app), fs }; api = firestoreBackend(fs);
       /* stay signed in across app opens: reopening SPMS goes straight in, no sign-in page, until the person signs out.
          (tests that simulate several people in one browser set __SPMS_SESSION_PERSIST to keep each tab separate.) */
