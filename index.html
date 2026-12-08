@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-/5BFPwOTblD3S0BBm6tpPad4cH7W70CHV/6gCEt8Vek=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261206161909">
+<meta name="spms-build" content="20261208224533">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -19,7 +20,7 @@
 <meta name="theme-color" content="#F4F5F7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@500;600&display=swap" data-font>
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@500;600&display=swap"></noscript>
 <style>
 /* ==========================================================================
@@ -1010,10 +1011,12 @@ const STAFF = [];
 /* The test Team Leader stays until the real one is set up. The other test accounts exist only in the test build (07-test-accounts.js). */
 /* The Firebase build (for Google AI Studio / any web host) signs people in with Firebase and reads the staff list from the
    database, so it carries no test accounts and no passwords. */
+/* the fonts are preloaded in the page head and switched on here, not by an onload attribute: the page's Content
+   Security Policy allows no inline handlers (security review, 7 Dec 2026) */
+try { for (const l of document.querySelectorAll('link[data-font]')) l.rel = 'stylesheet'; } catch (e) { /* fonts are optional */ }
 const FIREBASE_BUILD = typeof window !== 'undefined' && !!window.SPMS_FIREBASE_BUILD;
 const FB_TEST = typeof window !== 'undefined' && !!window.SPMS_FB_TEST;   /* automated tests of the Firebase build only */
 const TEST_ACCOUNTS = FIREBASE_BUILD && !FB_TEST ? [] : [
-  { id: 'tl', role: 'TL', name: 'Test Team Leader', title: 'Team Leader', email: 'teamleader@spms.test', test: true, pw: 'e68eb5e94a94460b2c77176381167d654d4f6b33f6253df4b1ec213358f08da8' }
 ].concat(typeof EXTRA_TEST_ACCOUNTS === 'undefined' ? [] : EXTRA_TEST_ACCOUNTS);
 let ACCOUNTS = TEST_ACCOUNTS.concat(FIREBASE_BUILD ? [] : STAFF);
 let USERS = [];   /* Firebase build: everyone in the users collection, active or not (the Team Leader's Accounts screen) */
@@ -1032,6 +1035,12 @@ const WSL_NAME = 'Workshop Team Leader';
    his saved account stays Team Leader at the Muscat Main Hub. */
 const STN_NAME = 'Station engineer', STN_HUB = 'SUW';
 const stnOn = me => !!me && !!me.full && me.role === 'TECH' && me.stn === STN_HUB;
+/* Engineer mode (8 Dec 2026): a Workshop person (or the Workshop Team Leader) whom the Team Leader ticked in Staff accounts
+   (alsoTech on the staff record) can switch to Engineer in his profile, to ask for parts and work as an engineer when he
+   works outside. His saved role stays Workshop; SPMS always opens in Workshop. The security rules let such a person do
+   an engineer's steps on his own requests (wsTech()). No budget: budgets are for the Engineer role only. */
+const canEng = me => !!me && me.baseRole === 'WS' && !!me.alsoTech;
+const engOn = me => canEng(me) && me.role === 'TECH';
 /* Workshop performance (16 Nov 2026, settings/wsperf): pts { part number: points for one repaired unit }, targets
    { member id: points per week }, leave [{ id, sid, name, from, to, note }], holidays [{ id, from, to, note }].
    Only the Workshop Team Leader and the Technical Manager change it (the security rules check the same). */
@@ -1232,7 +1241,7 @@ const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.
 const setLine = (id, body) => api.set('lines', id, api.packed ? body : Object.assign({}, body, { b: bucketOf(id) }));   /* the bucket is for the stores that read lines in 8 groups */
 const isVan = loc => String(loc || '').startsWith('VAN-');
 function techList() {
-  const m = new Map(ACCOUNTS.filter(a => a.role === 'TECH').map(a => [a.id, a.name]));
+  const m = new Map(ACCOUNTS.filter(a => a.role === 'TECH' || a.alsoTech).map(a => [a.id, a.name]));   /* with the Workshop people who can also work as engineers */
   for (const j of JOBS) if (j.techId && !m.has(j.techId)) m.set(j.techId, j.techName || j.techId);
   for (const l of LINES) if (isVan(l.loc)) { const id = l.loc.slice(4); if (!m.has(id)) m.set(id, l.techName || id); }
   if (UI.profile && UI.profile.role === 'TECH' && !m.has(UI.profile.id)) m.set(UI.profile.id, UI.profile.name);
@@ -1780,7 +1789,7 @@ async function withLocks(paths, fn) {
 const unsubs = {};
 let ARCHIVE = null, SCHEMA = null;
 function unsubAll() { for (const k of Object.keys(unsubs)) { try { unsubs[k](); } catch (e) { /* closed */ } delete unsubs[k]; } }
-const userAcc = u => ({ id: u.sid || idFromEmail(u.email || u.id), role: u.role, name: u.name || u.email, title: u.title || roleName(u), email: String(u.email || u.id).toLowerCase(), hub: u.hub || '', wsLead: u.role === 'WS' && !!u.wsLead });
+const userAcc = u => ({ id: u.sid || idFromEmail(u.email || u.id), role: u.role, name: u.name || u.email, title: u.title || roleName(u), email: String(u.email || u.id).toLowerCase(), hub: u.hub || '', wsLead: u.role === 'WS' && !!u.wsLead, alsoTech: u.role === 'WS' && u.alsoTech === true });
 function normJob(j) { if (!j.type) j.type = 'req'; if (j.open == null) j.open = isOpenStatus(j.status); return j; }
 /* An engineer (by the role on their staff record) only needs their own requests: on Firebase they load just those,
    which keeps each opening of the app to a few hundred document reads (the free plan allows 50,000 a day). */
@@ -1828,7 +1837,8 @@ function subscribeAll() {
     const p = UI.profile, mine = p && list.find(u => String(u.email || u.id).toLowerCase() === p.email);
     if (mine && mine.active !== false && ROLE[mine.role]) {
       const wasTech = p.baseRole === 'TECH';
-      Object.assign(p, { role: mine.role, baseRole: mine.role, hub: mine.hub || '', name: mine.name || p.name, title: mine.title || roleName(mine), wsLead: mine.role === 'WS' && !!mine.wsLead });
+      const also = mine.role === 'WS' && mine.alsoTech === true, stay = engOn(p) && also;   /* in Engineer mode and still allowed: stay in it (8 Dec 2026) */
+      Object.assign(p, { role: stay ? 'TECH' : mine.role, baseRole: mine.role, hub: mine.hub || '', name: mine.name || p.name, title: mine.title || roleName(mine), wsLead: mine.role === 'WS' && !!mine.wsLead, alsoTech: also });
       if (wasTech !== (mine.role === 'TECH')) setTimeout(subscribeAll, 0);   /* became or stopped being an engineer: load the right data */
     }
     DATAV.set++; changed();
@@ -2940,6 +2950,31 @@ function checkSvc(d) {
   if (dup) throw E(`You already have an open chargeable case on ${scn} (${dup.id}).`);
   return { work, details, scn, machine, sar };
 }
+/* the Team Leader replaces a wrong photo (8 Dec 2026): the signed SAR of a chargeable case with no part, while it waits
+   for his approval, or the signed Delivery Note of a cash-charge return (open or closed). Only the photo changes; the
+   history records who replaced it and why. Nobody is notified (the status doesn't change). */
+const canFixSar = (j, me) => !!j && !!me && me.role === 'TL' && isSvc(j) && j.status === 'TL' && inMyHub(jobHub(j), me);
+const canFixDn = (j, me) => !!j && !!me && me.role === 'TL' && !isSvc(j) && !!j.chargeable && !!j.ret && (j.ret.dn || []).length > 0 && inMyHub(jobHub(j), me);
+function checkFixPhoto(j, d, kind) {
+  const sar = kind === 'sar';
+  if (!(sar ? canFixSar(j, ME()) : canFixDn(j, ME()))) throw E(sar ? 'Only the Team Leader of this hub can replace the SAR photo, while the case waits for approval.' : 'Only the Team Leader of this hub can replace the Delivery Note photo of a cash-charge return.');
+  const p = sar ? sarOf(d) : dnOf(d);
+  if (!String((d && d.fixwhy) || '').trim()) throw E('Write why the photo is replaced.');
+  return p;
+}
+async function tlFixPhoto(id, d, kind) {
+  const me = mustRole('TL'), j0 = JOB(id); if (!j0) throw E('This request no longer exists.');
+  checkFixPhoto(j0, d, kind);
+  return withLocks(['jobs/' + id], async () => {
+    const j0b = await api.get('jobs', id); if (!j0b) throw E('This request no longer exists.');
+    const j = normJob(j0b), p = checkFixPhoto(j, d, kind), now = Date.now(), note = String(d.fixwhy).trim();
+    const sar = kind === 'sar', fix = { by: me.name, at: now, note };
+    const out = Object.assign({}, j, sar ? { sar: p, sarFix: fix } : { ret: Object.assign({}, j.ret, { dn: p, dnFix: fix }) }, { updatedAt: now, updatedBy: me.name,
+      history: (j.history || []).concat([{ at: now, by: me.name, byId: me.id || '', role: ROLE.TL, action: sar ? 'SAR photo replaced by Team Leader' : 'Delivery Note photo replaced by Team Leader', note }]) });
+    await saveJob(out);
+    return out;
+  });
+}
 async function createSvc(d) {
   const me = mustRole('TECH'), c = checkSvc(d);   /* checkSvc also refuses a second open case on the same service call */
   const now = Date.now(), id = newId('CHG'), m = findMachine(c.machine) || {};
@@ -3591,8 +3626,10 @@ const WIPE_SETS = [
   ['adj', 'Stock changes (waiting or decided)', ['adj']],
   ['parts', 'Parts list (names, prices, min / max levels)', ['parts']]
 ];
+/* deleting requests or test data: only Mohamed Said, now that SPMS is live (security review, 7 Dec 2026); the rules check it too */
+const mustDeleter = () => { const me = mustRole('TL'); if (!isTM(me)) throw E('Only Mohamed Said (Technical Manager) can delete requests or test data.'); return me; };
 async function wipeData(keys, onProgress) {
-  const me = mustRole('TL');
+  const me = mustDeleter();
   const sets = WIPE_SETS.filter(x => keys.includes(x[0])), cols = sets.flatMap(x => x[2]);
   if (!cols.length) throw E('Tick at least one thing to delete.');
   LOGQ = []; for (const k of Object.keys(ledgerPart)) delete ledgerPart[k];   /* drop log lines not written yet */
@@ -3622,7 +3659,7 @@ async function wipeData(keys, onProgress) {
    Stock and the inventory log are not changed. A finished request already added to an engineer's budget total is taken
    out of that total again. */
 async function deleteJobs(ids) {
-  const me = mustRole('TL');
+  const me = mustDeleter();
   const want = [...new Set((ids || []).map(String).filter(Boolean))]; if (!want.length) throw E('Tick at least one request to delete.');
   const gone = [];
   try {
@@ -4299,8 +4336,8 @@ function dbView(me) {
     <div class="card"><div class="sec-h" style="padding:0"><h2>Machine list</h2><button class="btn sm sec" data-a="sheet" data-s="machines">${ic('sheet', 'sm')}${UI.machInfo ? 'Update' : 'Import Excel'}</button></div><span class="hint">${ensureMachines(() => { if (UI.tab === 'db') render(); }) && UI.machInfo ? `${UI.machInfo.n.toLocaleString('en-GB')} machines · engineers type the ATM code or serial number and SPMS fills in the rest` : MACHINES ? 'No machines yet. Import the ATM / CDM list so new requests fill in the machine details.' : 'Loading…'}</span></div>
     <div class="card"><div class="sec-h" style="padding:0"><h2>Hubs</h2><button class="btn sm sec" data-a="sheet" data-s="hubs">${ic('edit', 'sm')}Manage hubs</button></div><div class="chips">${HUB_INFO.map(h => `<span class="chip plain" title="${esc(h.name)}"><b>${esc(h.code)}</b>&nbsp;${esc(h.name)}${h.country ? ' · ' + esc(h.country) : ''}</span>`).join('')}</div></div>
     <button class="btn" data-a="excel">${ic('download', 'sm')}Download Excel · 11 sheets, with graphs</button>
-    <div class="card"><div class="sec-h" style="padding:0"><h2>Delete requests</h2><button class="btn sm danger" data-a="sheet" data-s="deljobs">${ic('ban', 'sm')}Choose…</button></div><span class="hint">Delete one or more requests made for testing, open or finished. All other requests stay.</span></div>
-    <div class="card"><div class="sec-h" style="padding:0"><h2>Test data</h2><button class="btn sm danger" data-a="sheet" data-s="wipe">${ic('ban', 'sm')}Delete…</button></div><span class="hint">Clear the requests, inventory log and stock left over from testing, so the reports and the dashboard start from zero</span></div>
+    ${isTM(me) ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Delete requests</h2><button class="btn sm danger" data-a="sheet" data-s="deljobs">${ic('ban', 'sm')}Choose…</button></div><span class="hint">Delete one or more requests made for testing, open or finished. All other requests stay.</span></div>
+    <div class="card"><div class="sec-h" style="padding:0"><h2>Test data</h2><button class="btn sm danger" data-a="sheet" data-s="wipe">${ic('ban', 'sm')}Delete…</button></div><span class="hint">Clear the requests, inventory log and stock left over from testing, so the reports and the dashboard start from zero</span></div>` : ''}
     <section class="blk"><div class="sec-h"><h2>All records</h2>${JOBS.length > rows.length ? `<span class="t3 muted">Newest ${rows.length} of ${JOBS.length}</span>` : ''}</div><div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0" aria-label="Open ${esc(j.id)}" class="${isLate(j) ? 'flag' : ''}"><td class="mono">${esc(j.id)}</td><td>${esc({ req: 'Request', rep: 'Van restock', van: 'Van use' }[j.type] || 'Request')}</td><td>${esc(j.techName)}</td><td>${esc(j.pn)} × ${jobQty(j)}</td><td class="mono">${esc(j.scn || '')}</td><td>${esc(stLabel(j))}</td><td class="mono">${esc(j.ret ? j.ret.sn : '')}</td><td class="r">${j.ws && j.ws.total != null ? money(j.ws.total) : ''}</td></tr>`).join('') || `<tr><td colspan="${cols.length}" class="muted">No records yet.</td></tr>`}</tbody></table></div>${allLoaded() ? '' : `<button class="btn sec block" data-a="older">${ic('clock', 'sm')}Load older requests</button>`}</section>`;
 }
 /* ==========================================================================
@@ -4430,6 +4467,7 @@ const chargeField = d => fld('Chargeable case', segBtns(d, 'charge', [['', 'No']
 /* Stock chooses how the part goes (required): a driver takes it, the engineer collects it at Stock, or a courier.
    dc (Pick and dispatch only): also "Driver & courier" — Faisal takes it to the courier and adds the receipt photo. */
 function deliveryField(d, who, dc) {
+  who = who ? esc(who) : who;   /* a name goes into the hint as text, never as markup (security review, 7 Dec 2026) */
   const hint = d.deliv === 'collect' ? `${who || 'The engineer'} collects it from Stock and confirms in SPMS. Collector: ${who || 'the engineer'}.` : d.deliv === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to ${who || 'the engineer'}, who confirms in SPMS.` : d.deliv === 'courier' ? `A courier takes it to ${who || 'the engineer'}, who confirms in SPMS.`
     : d.deliv === 'drvcour' && dc ? `Driver: ${DRIVER_NAME}. He takes it to the courier and adds the photo of the courier receipt. The courier takes it to ${who || 'the engineer'}, who confirms in SPMS.` : dc ? 'Required: by driver, the engineer collects it, by courier, or driver & courier.' : 'Required: by driver, the engineer collects it, or by courier.';
   return fld('Delivery method *', segBtns(d, 'deliv', dc ? DELIVERY_DC : DELIVERY), hint) + (d.deliv === 'courier' ? courierFields(d) : d.deliv === 'drvcour' && dc ? companyFields(d) : '');
@@ -4440,7 +4478,7 @@ const rcptField = d => photoField(d, 'rcpt', 'Photo of the courier receipt', tru
 function courierFields(d) { return companyFields(d) + rcptField(d); }
 /* the engineer chooses how a return goes back (required): self return, by driver, or by courier */
 function returnField(d) {
-  const me = ME(), hint = d.rvia === 'self' ? `You bring it to Stock yourself (recorded as ${me ? me.name : 'you'}).` : d.rvia === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to Stock.` : d.rvia === 'courier' ? 'A courier takes it to Stock.' : 'Required: self return, by driver, or by courier.';
+  const me = ME(), hint = d.rvia === 'self' ? `You bring it to Stock yourself (recorded as ${me ? esc(me.name) : 'you'}).` : d.rvia === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to Stock.` : d.rvia === 'courier' ? 'A courier takes it to Stock.' : 'Required: self return, by driver, or by courier.';
   return fld('How does it go back? *', segBtns(d, 'rvia', RETURN_BY), hint) + (d.rvia === 'courier' ? courierFields(d) : '');
 }
 /* hub picker: buttons for up to 3 hubs, a list beyond that */
@@ -4579,6 +4617,7 @@ function altActions(j, me) {
   if (me.role === 'TECH' && j.techId === me.id && j.status === 'RETURN' && j.ret && j.ret.type === 'defective') out.push(['fixsn', 'Correct serial number']);
   if (me.role === 'WS' && j.status === 'REPAIRING' && myTurn(j, me) && tmState(j) !== 'new' && d0(j)) out.push(['fixtime', 'Correct repair time']);
   if (me.role === 'WS' && j.status === 'REPAIRING' && myTurn(j, me) && d0(j)) out.push(['scrap', isCustPart(j) ? 'Can’t be repaired · back to the customer' : 'Scrap · can’t be repaired']);
+  if (canFixDn(j, me)) out.push(['dnfix', 'Replace Delivery Note photo']);   /* a wrong file: the Team Leader puts the right one (8 Dec 2026) */
   if (me.role === 'TL' && lastUndo(j) && inMyHub(jobHub(j), me)) out.push(['undo', 'Undo the last step']);
   return out.concat(slaAlts(j, me));   /* SLA hold (20 Nov 2026) */
 }
@@ -4595,6 +4634,16 @@ function undoForm(j, d) {
       ${fx.length ? `<div class="t2">Also:</div><ul class="t2" style="margin:0;padding-left:20px">${fx.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${area(d, 'uwhy', 'Why is it undone? *', 'e.g. Scrapped by mistake: the part can be repaired')}<span class="hint">The history keeps the step and the undo. The request shows again in the To do list of whoever does that step.</span>`),
     op: { label: 'Undo step', cls: 'danger', danger: true, yes: 'Yes, undo it', check: () => checkUndo(j, d), run: () => tlUndo(j.id, d), stay: true, ok: 'Step undone' } };
+}
+/* the Team Leader replaces a wrong photo (8 Dec 2026): the SAR of a chargeable case with no part (before approving) or
+   the Delivery Note of a cash-charge return */
+function fixPhotoForm(j, d, kind) {
+  const sar = kind === 'sar', what = sar ? 'SAR' : 'Delivery Note', now = sar ? j.sar : (j.ret && j.ret.dn);
+  return { title: `Replace ${what} photo`, form: box(`<p style="margin:0">${sar ? `The engineer added this photo of the signed SAR. If it is the wrong file, add the right one here before you approve.` : `The engineer added this photo of the Delivery Note signed by the customer. If it is the wrong file, add the right one here.`}</p>
+      ${photoStrip(now, 'Photo now')}
+      ${photoField(d, kind, `Right photo of the signed ${what}`, true, { max: sar ? SAR_MAX : DN_MAX, need: `Add the photo of the ${what} signed by the customer.`, ok: `It replaces the photo above. ${sar ? 'The Service Coordinator sees it after you approve.' : 'The Service Coordinator sees it in Cash charge.'}` })}
+      ${area(d, 'fixwhy', 'Why is it replaced? *', 'e.g. The engineer added the wrong file')}<span class="hint">The history records who replaced it and why. Nothing else changes.</span>`),
+    op: { label: 'Replace photo', check: () => { checkFixPhoto(j, d, kind); return null; }, run: () => tlFixPhoto(j.id, d, kind), stay: true, ok: `${what} photo replaced` } };
 }
 function altForm(j, me, d) {
   if (/^hold/.test(d.alt || '')) return slaAltForm(j, me, d);   /* SLA hold (20 Nov 2026) */
@@ -4615,6 +4664,7 @@ function altForm(j, me, d) {
     case 'scrap': if (isCustPart(j)) return { title: 'Can’t be repaired', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? It is ${esc(j.customer)}’s part: it goes to Stock, who sends it back to the customer unrepaired.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Send to Stock', danger: true, yes: 'Yes, send it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Sent to Stock, to go back to the customer' } };
       return { title: 'Scrap the part', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? Scrap it here. It goes to the scrap pool (its good pieces can be used in other repairs) and the request closes.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Scrap part', cls: 'danger', danger: true, yes: 'Yes, scrap it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Scrapped. The part is in the scrap pool.' } };
     case 'undo': return undoForm(j, d);
+    case 'dnfix': return fixPhotoForm(j, d, 'dn');
     case 'fixtime': return { title: 'Correct repair time', form: box(`<p style="margin:0">Timer now: <b data-timer="${esc(j.id)}">${fmtDur(repairMs(j))}</b>. Enter the time actually worked so far. ${tmState(j) === 'running' ? 'The timer keeps running from the corrected time.' : ''}</p><div class="two">${inp(d, 'fh', 'Hours', '0', { type: 'number', num: true })}${inp(d, 'fm', 'Minutes', '0', { type: 'number', num: true })}</div>${inp(d, 'fwhy', 'Why are you correcting it? *', 'e.g. Forgot to start the timer')}<span class="hint">The Team Leader sees every correction in the repair report and the Excel file.</span>`), op: { label: 'Save time', run: () => wsFixTime(j.id, d), stay: true, ok: 'Repair time corrected' } };
   }
   return { title: 'Request', form: '', op: null };
@@ -4788,7 +4838,7 @@ function actionForm(j, me, d) {
     }
     case 'TO_CUST': {   /* Stock sends a customer's part back to the customer (16 Nov 2026) */
       const ok = j.ws && j.ws.outcome === 'Repaired', why = !ok ? ((j.history || []).slice().reverse().find(h => /Not repairable/.test(h.action)) || {}).note || '' : '';
-      const hint = d.deliv === 'collect' ? `${j.customer} collects it from Stock.` : d.deliv === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to ${j.customer}.` : d.deliv === 'courier' ? `A courier takes it to ${j.customer}. Add the courier company and a photo of the receipt.` : 'Required: by driver, the customer collects it, or by courier.';
+      const cu = esc(j.customer), hint = d.deliv === 'collect' ? `${cu} collects it from Stock.` : d.deliv === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to ${cu}.` : d.deliv === 'courier' ? `A courier takes it to ${cu}. Add the courier company and a photo of the receipt.` : 'Required: by driver, the customer collects it, or by courier.';
       return { form: box(`<p style="margin:0">${ok ? 'Repaired' : '<b>Not repaired</b>'} customer part <b class="mono">${esc(j.ret.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> for <b>${esc(j.customer)}</b>${j.custRef ? ' · ref ' + esc(j.custRef) : ''}.${why ? ' Workshop: ' + esc(why) : ''}</p>
         ${fld('Delivery method *', segBtns(d, 'deliv', DELIVERY_CUST), hint)}${d.deliv === 'courier' ? courierFields(d) : ''}${area(d, 'cnote', 'Note', 'Optional · e.g. handed to the branch')}`),
         op: { label: 'Send to the customer', check: () => checkToCust(j, d), run: () => stockToCustomer(j.id, d), ok: 'Sent to the customer' } };
@@ -5170,6 +5220,7 @@ function svcSheet(j, d) {
   const fact = (k, v) => v ? `<div class="fact"><span>${k}</span><b>${v}</b></div>` : '';
   const sub = `${esc(j.techName)} · <span class="mono">${esc(j.scn || j.id)}</span>`;
   if (d.alt === 'undo') { const a = undoForm(j, d); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }
+  if (d.alt === 'sarfix') { const a = fixPhotoForm(j, d, 'sar'); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }   /* 8 Dec 2026 */
   if (/^hold/.test(d.alt || '')) { const a = slaAltForm(j, me, d); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }
   if (d.alt === 'cancel') return { title: 'Cancel chargeable case', sub, body: box(`<p style="margin:0">Cancel the chargeable case <b>${esc(j.work || '')}</b> on <span class="mono">${esc(j.scn)}</span>? Use this when it was sent by mistake.</p>${area(d, 'cnote', 'Reason (optional)', 'e.g. Wrong machine')}`) + histFold(j, false),
     op: { label: 'Cancel', cls: 'danger', danger: true, yes: 'Yes, cancel it', check: () => 'Cancel this chargeable case? It closes and the Team Leader no longer sees it.', run: () => techCancel(j.id, d), ok: 'Cancelled' } };
@@ -5190,6 +5241,7 @@ function svcSheet(j, d) {
   }
   const alts = [];
   if (me && me.role === 'TECH' && j.techId === me.id && j.status === 'TL') alts.push(['cancel', 'Cancel']);
+  if (canFixSar(j, me)) alts.push(['sarfix', 'Replace SAR photo']);   /* a wrong file: the Team Leader puts the right one (8 Dec 2026) */
   if (me && me.role === 'TL' && lastUndo(j) && inMyHub(jobHub(j), me)) alts.push(['undo', 'Undo the last step']);
   for (const x of slaAlts(j, me)) alts.push(x);
   if (alts.length) body += `<div class="alts">${alts.map(([v, l]) => `<button class="btn sm sec" data-a="alt" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
@@ -5317,7 +5369,7 @@ SH.delparts = d => {
 
 /* ---------- Team Leader: delete the test data ---------- */
 SH.wipe = d => {
-  const me = ME(); if (!me || me.role !== 'TL') return { title: 'Delete test data', body: '<div class="err">Only the Team Leader can do this.</div>' };
+  const me = ME(); if (!me || me.role !== 'TL' || !isTM(me)) return { title: 'Delete test data', body: '<div class="err">Only Mohamed Said (Technical Manager) can do this.</div>' };   /* since 7 Dec 2026 (security review) */
   if (!d.sel) { d.sel = {}; for (const x of WIPE_SETS) d.sel[x[0]] = true; }
   const picked = WIPE_SETS.filter(x => d.sel[x[0]]);
   const body = `<div class="alert bad"><span class="lead bad">${ic('alert', 'sm')}</span><div class="main"><b>This permanently deletes data for everyone</b><span class="s">Use it to clear test data before going live. It can’t be undone. Download the Excel file first if you want a copy.</span></div></div>
@@ -5334,7 +5386,7 @@ SH.wipe = d => {
 
 /* ---------- Team Leader: delete chosen requests (made for testing), open or finished; the others stay ---------- */
 SH.deljobs = d => {
-  const me = ME(); if (!me || me.role !== 'TL') return { title: 'Delete requests', body: '<div class="err">Only the Team Leader can do this.</div>' };
+  const me = ME(); if (!me || me.role !== 'TL' || !isTM(me)) return { title: 'Delete requests', body: '<div class="err">Only Mohamed Said (Technical Manager) can do this.</div>' };   /* since 7 Dec 2026 (security review) */
   const q = (d.q || '').trim().toLowerCase(), sel = d.sel || (d.sel = {});
   const kind = j => ({ req: 'Request', rep: 'Van restock', van: 'Van use', hubrep: 'Hub refill', ret: 'Return' }[j.type] || 'Request');
   const found = JOBS.filter(j => !q || [j.id, j.pn, j.desc, j.techName, j.scn, j.machine, stLabel(j)].join(' ').toLowerCase().includes(q));
@@ -5486,7 +5538,10 @@ SH.profile = () => {
      Workshop with the lead mark (every Workshop repair, Reports). SC = Service Coordinator (20 Nov 2026): the Cash charge tab */
   const onAs = r => r === 'WSL' ? isWsLead(me) : r === 'WS' ? me.role === 'WS' && !me.wsLead : r === 'STN' ? stnOn(me) : r === 'TECH' ? me.role === 'TECH' && !stnOn(me) : me.role === r;
   const full = me.full ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Full access · work as</h2></div><div class="seg wrap3" role="group">${['TL', 'STOCK', 'WS', 'WSL', 'DRIVER', 'TECH', 'STN', 'SC'].map(r => `<button type="button" class="${onAs(r) ? 'on' : ''}" aria-pressed="${onAs(r)}" data-a="workAs" data-v="${r}">${esc(r === 'WSL' ? WSL_NAME : r === 'STN' ? STN_NAME : ROLE[r])}</button>`).join('')}</div><span class="hint">You can do every step in SPMS, in every hub. Pick a role to see its screens and do its steps. Station engineer: an engineer at ${esc(HUB_NAME[STN_HUB] || 'Suwaiq Hub')}, outside Muscat.</span></div>` : '';
-  return { title: 'Profile', sub: roleName(me) + (me.full ? ' · full access' : ''), body: full + `<div class="card" style="flex-direction:row;align-items:center"><span class="avatar mini">${esc(initials(me.name))}</span><div style="min-width:0"><b>${esc(me.name)}</b><div class="t3 muted">${esc(me.title || ROLE[me.role])}</div><div class="mono muted" style="font-size:12px">${esc(me.email)}</div></div></div>
+  /* Engineer mode (8 Dec 2026): a Workshop person the Team Leader ticked switches here; SPMS always opens in Workshop */
+  const wsName = me.wsLead ? WSL_NAME : ROLE.WS;
+  const eng = canEng(me) ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Work as</h2></div><div class="seg" role="group">${[['WS', wsName], ['TECH', 'Engineer']].map(([v, l]) => { const on = v === 'TECH' ? engOn(me) : !engOn(me); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="engMode" data-v="${v}">${esc(l)}</button>`; }).join('')}</div><span class="hint">Engineer: ask for parts, your van and your requests, like an engineer, when you work outside. Switch back to ${esc(wsName)} for repairs. SPMS opens in ${esc(wsName)} each time.</span></div>` : '';
+  return { title: 'Profile', sub: roleName(me) + (me.full ? ' · full access' : ''), body: full + eng + `<div class="card" style="flex-direction:row;align-items:center"><span class="avatar mini">${esc(initials(me.name))}</span><div style="min-width:0"><b>${esc(me.name)}</b><div class="t3 muted">${esc(me.title || ROLE[me.role])}</div><div class="mono muted" style="font-size:12px">${esc(me.email)}</div></div></div>
     <div class="list"><div class="row"><span class="lead ${UI.shared === 'live' && UI.canWrite !== false ? 'ok' : 'warn'}">${ic(UI.shared === 'live' ? 'check' : 'alert', 'sm')}</span><div class="main"><div class="t1">${UI.shared === 'live' ? (UI.canWrite === false ? 'Connected · view only' : 'Connected · shared with the team') : 'This device only'}</div><div class="t3">${UI.shared === 'live' ? 'Changes show up on every device straight away' : 'Nothing here is shared'}</div></div></div>
       <button class="row" data-a="soundToggle" aria-pressed="${soundOn()}"><span class="lead info">${ic('bell2', 'sm')}</span><div class="main"><div class="t1">Sound and vibration alerts</div><div class="t3">When something needs you while SPMS is open</div></div><span class="chip ${soundOn() ? 'ok' : ''}">${soundOn() ? 'On' : 'Off'}</span></button>
       <button class="row" data-a="themeToggle" aria-pressed="${isDark()}"><span class="lead info">${ic('moon', 'sm')}</span><div class="main"><div class="t1">Dark theme</div><div class="t3">Light or dark screen, whichever is easier to read</div></div><span class="chip ${isDark() ? 'ok' : ''}">${isDark() ? 'On' : 'Off'}</span></button></div>
@@ -7779,6 +7834,7 @@ async function fbCreateAccount(a, opt) {
   if (!old) { const base = sid; for (let n = 2; USERS.some(u => (u.email || u.id) !== a.email && (u.sid || idFromEmail(u.email || u.id)) === sid); n++) sid = base + n; }   /* an import never demotes a Team Leader (built-in ones stay Team Leader) */
   const asked = lead ? 'WS' : a.role, isLead = lead && role === 'WS';
   const doc = { email: a.email, sid, name: a.name, role, wsLead: isLead, title: role === asked ? a.title || acctTitle(isLead ? 'WSL' : role, a.hub) : (old && old.title) || acctTitle(role, a.hub), hub: a.hub, active: true, createdAt: (old && old.createdAt) || now, createdBy: (old && old.createdBy) || me.name, updatedAt: now, updatedBy: me.name, pwAt: made ? now : (old && old.pwAt) || now };
+  if (role === 'WS' && old && old.role === 'WS' && old.alsoTech === true) doc.alsoTech = true;   /* an import or Add one keeps the Engineer mode tick (8 Dec 2026) */
   if (made) doc.mustChange = null; else if (old && old.mustChange !== undefined) doc.mustChange = old.mustChange;   /* the sender reads it: have they chosen their own password? */
   await api.set('users', a.email, doc);
   let pw = 'new';
@@ -7808,7 +7864,8 @@ async function fbSaveAcct(email, d) {
   /* a new role with the title left as it was: the title of the new role, if the old one was the automatic one */
   const was = formRole(u), auto = t => !t || t === u.role || t.startsWith(ROLE_TITLE[was] || '~'), t0 = (d.title || '').trim();
   const title = d.role !== was && t0 === (u.title || '') && auto(t0) ? acctTitle(d.role, hub) : t0 || acctTitle(d.role, hub);
-  await api.update('users', email, { name, role, wsLead: lead, hub, title, active, updatedAt: Date.now(), updatedBy: me.name });
+  const alsoTech = role === 'WS' && d.eng === 'yes';   /* Engineer mode (8 Dec 2026): only for Workshop people */
+  await api.update('users', email, { name, role, wsLead: lead, alsoTech, hub, title, active, updatedAt: Date.now(), updatedBy: me.name });
 }
 async function fbDeleteAccount(email) {
   const me = mustRole('TL');
@@ -7928,7 +7985,7 @@ SH.accounts = d => {
         <button class="btn sm ${selOn ? '' : 'sec'}" data-a="accSelMode">${selOn ? 'Cancel' : 'Select'}</button></div>
       ${selOn ? `${segBtns(d, 'selAct', [['pw', 'Send password email'], ['remove', 'Remove']])}<div style="display:flex;gap:8px;align-items:center;padding:2px 2px 0"><p class="note" style="padding:0;margin:0;flex:1">${toPw ? 'Tick the people, then press Send. Each one gets an email with a link to choose a password.' : 'Tick the accounts to remove, then press Remove.'}</p>${selList.length ? `<button class="btn sm ${allSel ? 'sec' : ''}" data-a="accAll" style="flex:none">${allSel ? 'Clear' : 'Select all'}</button>` : ''}</div><div id="acc-prog" aria-live="polite"></div>` : ''}
       <div class="list">${list.map(u => {
-        const id = u.email || u.id, role = `<span class="chip plain">${esc(roleName(u))}${u.hub ? ' · ' + esc(u.hub) : ''}</span>`;
+        const id = u.email || u.id, role = `<span class="chip plain">${esc(roleName(u))}${u.role === 'WS' && u.alsoTech === true ? ' · also engineer' : ''}${u.hub ? ' · ' + esc(u.hub) : ''}</span>`;
         const nm = `<div class="main"><div class="t1">${esc(u.name)}${u.active === false ? ' <span class="chip bad">No access</span>' : ''}</div><div class="t3 mono">${esc(loginShow(id))}${isUserLogin(id) ? ' · username' : ''}</div></div>`;
         if (selOn) {
           const why = noPick(u);
@@ -7975,7 +8032,7 @@ SH.acct = (d, p) => {
         <div class="infobox">${ic('lock', 'sm')}This is Mohamed Said’s built-in account. It can’t be changed or removed.</div>`,
       foot: `<button class="btn sec" data-a="close">Close</button>` };
   }
-  if (!d._i) { Object.assign(d, { name: u.name, role: formRole(u), hub: u.hub || HUBS[0], title: u.title || '', active: u.active === false ? 'no' : 'yes' }); d._i = 1; }
+  if (!d._i) { Object.assign(d, { name: u.name, role: formRole(u), hub: u.hub || HUBS[0], title: u.title || '', active: u.active === false ? 'no' : 'yes', eng: u.role === 'WS' && u.alsoTech === true ? 'yes' : 'no' }); d._i = 1; }
   const sid = u.sid || idFromEmail(u.email || u.id), bi = budgetInfo(sid);
   if (!d._b) { d.bamt = bi.set ? String(bi.amount) : ''; d.bused = bi.set || bi.used ? bi.used.toFixed(3) : ''; d._bamt0 = d.bamt; d._bused0 = d.bused; d._b = 1; }
   const budBox = d.role !== 'TECH' ? '' : `<div class="card"><div class="sec-h" style="padding:0"><h2>Budget ${bi.year}</h2>${bi.set ? `<span class="t3 muted">${Math.round(bi.pct * 100)}% used</span>` : ''}</div>
@@ -7984,7 +8041,7 @@ SH.acct = (d, p) => {
       <span class="hint">Each request he sends is added to “used”. Rejected, cancelled, faulty or unused parts are given back, and van parts count when he uses them. Change “used so far” only to start from your own figure.</span></div>`;
   return {
     title: u.name, sub: esc(loginShow(u.email || u.id)) + (isUserLogin(u.email || u.id) ? ' · signs in with a username' : ''),
-    body: `${inp(d, 'name', 'Name *', '')}${fld('Role', roleSeg(d))}${fld('Hub', hubSeg(d, 'hub'))}${inp(d, 'title', 'Title', acctTitle(d.role, d.hub))}
+    body: `${inp(d, 'name', 'Name *', '')}${fld('Role', roleSeg(d))}${['WS', 'WSL'].includes(d.role) ? fld('Engineer mode', segBtns(d, 'eng', [['no', 'Workshop only'], ['yes', 'Can also work as engineer']]), d.eng === 'yes' ? 'He can switch to Engineer in his profile, to ask for parts like an engineer when he works outside. No budget.' : '') : ''}${fld('Hub', hubSeg(d, 'hub'))}${inp(d, 'title', 'Title', acctTitle(d.role, d.hub))}
       ${fld('Access', segBtns(d, 'active', [['yes', 'Can sign in'], ['no', 'No access']]), d.active === 'no' ? 'They are signed out the next time SPMS loads. Their history stays.' : '')}
       ${budBox}
       <div class="card"><div class="sec-h" style="padding:0"><h2>Password</h2></div>${isUserLogin(u.email || u.id) ? `<p class="note" style="padding:0">This person signs in with the username <b class="mono">${esc(loginShow(u.email || u.id))}</b> and has no email, so SPMS can’t send them a password link. If they forget their password, remove this account and add them again with a new username.</p>` : `<p class="note" style="padding:0">Forgot their password? SPMS emails them a link to choose a new one.</p><button class="btn sm sec" data-a="acctReset" data-id="${esc(u.email || u.id)}">${ic('lock', 'sm')}Send password email</button>`}</div>
@@ -8213,8 +8270,10 @@ async function loadSecurity() {
     if (q.server) q.server.then(s => { UI.otpOn = on(s); }).catch(() => {});   /* opened from the saved copy: the server's answer when it comes */
   } catch (e) { /* off */ }
 }
-/* the password is older than 90 days, or the Team Leader marked it to be changed */
-function pwMustChange(d) { if (!d) return false; if (d.mustChange === true) return true; const at = +d.pwAt; return at > 0 && Date.now() - at > PW_MAX_AGE; }
+/* the password is older than 90 days, or the Team Leader marked it to be changed, or it is still the password the
+   Team Leader gave (mustChange null: Staff accounts or an Excel import), which is for the first sign-in only (security
+   review, 7 Dec 2026: the Team Leader no longer knows anyone's password after that) */
+function pwMustChange(d) { if (!d) return false; if (d.mustChange === true || d.mustChange === null) return true; const at = +d.pwAt; return at > 0 && Date.now() - at > PW_MAX_AGE; }
 const pwDaysLeft = d => { const at = d && +d.pwAt; return at > 0 ? Math.ceil((at + PW_MAX_AGE - Date.now()) / DAY_MS) : null; };
 
 /* ---------- login 2-factor ---------- */
@@ -8222,7 +8281,7 @@ async function otpLoginSend() {
   const u = FB.auth.currentUser; if (!u) throw E('Sign in again.');
   const t = await u.getIdToken();
   const r = await callSender({ op: 'otp-login-send', t });
-  if (!/^sent/.test(r)) throw E(/not on the staff|not signed/.test(r) ? 'Your sign-in wasn’t accepted. Sign out and in again.' : /email failed|limit/.test(r) ? 'SPMS couldn’t email a code (daily email limit). Ask the Team Leader.' : 'Could not send a code. Try again.');
+  if (!/^sent/.test(r)) throw E(/not on the staff|not signed/.test(r) ? 'Your sign-in wasn’t accepted. Sign out and in again.' : /too many codes/.test(r) ? 'Too many codes asked today. Try again tomorrow, or ask the Team Leader.' : /email failed|limit/.test(r) ? 'SPMS couldn’t email a code (daily email limit). Ask the Team Leader.' : 'Could not send a code. Try again.');
   return true;
 }
 async function otpLoginCheck(code) {
@@ -8358,7 +8417,7 @@ function renderPwGate() {
   const d = UI.gateD || (UI.gateD = {}), left = pwDaysLeft(UI.pwDoc);
   gateShell(`<form id="pwg-form" class="card" novalidate>
     <div class="sec-h" style="padding:0"><h2 style="margin:0">Choose a new password</h2></div>
-    <p class="hint" style="margin:2px 0 4px">${UI.pwDoc && UI.pwDoc.mustChange ? 'Your Team Leader asked you to set a new password.' : pwWeakNow() ? 'SPMS now needs stronger passwords. Choose a new one to continue.' : 'Passwords are changed every 90 days. Please set a new one to continue.'} After this, SPMS signs you out so you sign in with the new password.</p>
+    <p class="hint" style="margin:2px 0 4px">${UI.pwDoc && UI.pwDoc.mustChange ? 'Your Team Leader asked you to set a new password.' : UI.pwDoc && UI.pwDoc.mustChange === null ? 'The password the Team Leader gave you is for the first sign-in only. Choose your own password to continue.' : pwWeakNow() ? 'SPMS now needs stronger passwords. Choose a new one to continue.' : 'Passwords are changed every 90 days. Please set a new one to continue.'} After this, SPMS signs you out so you sign in with the new password.</p>
     <div class="fld"><label class="lbl" for="pw-new">New password</label><div class="pw"><input class="inp" id="pw-new" type="password" autocomplete="new-password" value=""><button type="button" class="pw-t" data-a="pwgToggle" aria-label="Show password">Show</button></div><span class="hint">${esc(PW_RULE)}</span></div>
     <div class="fld"><label class="lbl" for="pw-new2">New password again</label><input class="inp" id="pw-new2" type="password" autocomplete="new-password" value=""></div>
     <div id="gate-err" class="err" role="alert"${d._err ? '' : ' hidden'}>${esc(d._err || '')}</div>
@@ -8403,11 +8462,10 @@ async function fbSignInTry(email, pw) {
   try { await FB.auth.signInWithEmailAndPassword(email, fbPw(pw)); return; }
   catch (e) { first = e; const c = String((e && e.code) || ''); if (!/wrong-password|invalid-credential|invalid-login-credentials|user-not-found|invalid-password/.test(c)) throw mapAuthErr(e); }
   if (pw.length >= 6) { try { await FB.auth.signInWithEmailAndPassword(email, pw); return; } catch (e) { /* a password set outside the app; keep trying */ } }
-  /* a built-in Team Leader with no login yet: create it now with the password they typed (direct sign-in, no email step) */
-  if (builtinTL(email) || builtinMgr(email)) {
-    try { await FB.auth.createUserWithEmailAndPassword(email, fbPw(pw)); return; }
-    catch (e2) { if (!/email-already-in-use/.test(String((e2 && e2.code) || ''))) throw mapAuthErr(e2, true); }   /* the account already exists → the password is wrong */
-  }
+  /* a built-in Team Leader or the Operations Manager with no login yet gets one only through Get a password by email,
+     which proves the email is theirs. SPMS no longer makes it from the password typed here: anyone could have typed
+     that email first (security review, 7 Dec 2026). */
+  if (builtinTL(email) || builtinMgr(email)) throw E('Wrong password. First time in SPMS? Tap Get a password by email to set your password.');
   throw mapAuthErr(first);
 }
 function resetData() { unsubAll(); BUDGETS = {}; JOBS = []; JOBS_OPEN = []; JOBS_RECENT = []; ARCHIVE = null; ALL_LOADED = false; LINES = []; PARTS = {}; ADJ = []; LEGACY = []; UI.loaded = false; UI.ledger = null; UI.traceRes = null; }
@@ -8417,7 +8475,21 @@ function resetData() { unsubAll(); BUDGETS = {}; JOBS = []; JOBS_OPEN = []; JOBS
    pending read; null when the answer already came from the server). No saved copy (a new phone, or an iPhone whose
    storage did not answer): it waits for the server as before. A refused read (permission) is never replaced by the saved copy. */
 const QUICK_MS = 2500;
-const IOS_NOCACHE = 'spms-ios-nocache', IOS_STORE_WAIT = 4000;   /* iPhone: this phone reads live (its storage did not answer) */
+const IOS_NOCACHE = 'spms-ios-nocache', IOS_STORE_WAIT = 4000;
+/* signing out also deletes the copy of SPMS data saved on this phone (requests, stock, staff, photos), so nobody who
+   picks the phone up later can read it (security review, 7 Dec 2026). The saved copy can only be deleted once the
+   database connection is closed, so SPMS then starts again at the sign-in page and says "Signed out" there. */
+const SIGNED_OUT = 'spms-signed-out';
+async function clearSavedData() {
+  try { await FB.fs.terminate(); await FB.fs.clearPersistence(); } catch (e) { /* nothing saved, or SPMS is open in another tab: it is deleted with the last one */ }
+  try { sessionStorage.setItem(SIGNED_OUT, '1'); } catch (e) { /* no note: no toast after the restart */ }
+  /* the Back guard may be stepping back in the history (history.go) as the sign-in page shows; such a step cancels a
+     reload started at the same time, so SPMS waits for it, and starts the reload again if it was cancelled */
+  await new Promise(r => setTimeout(r, 200));
+  for (let i = 0; i < 20 && UI.hBusy; i++) await new Promise(r => setTimeout(r, 50));
+  const restart = () => { location.reload(); setTimeout(restart, 1500); };
+  restart();
+}   /* iPhone: this phone reads live (its storage did not answer) */
 function quickGet(ref, okSaved) {
   const server = ref.get();
   return new Promise((resolve, reject) => {
@@ -8439,14 +8511,14 @@ async function fbAuthChanged(user) {
     if (pq.server) later = pq.server;   /* opened from the saved profile: check the server's copy when it comes */
     const bt = builtinTL(email), bm = builtinMgr(email);
     /* a built-in Team Leader signing in for the first time: add them to the staff list (the rules allow it only once their
-       email is confirmed, which the password email does) */
+       email is confirmed, which the password email does; checked by the rules since 7 Dec 2026) */
     if (!d && (bt || bm)) {
       const b = bt || bm, now = Date.now(); d = { id: email, email, sid: idFromEmail(email), name: b.name, role: bt ? 'TL' : 'MGR', title: b.title, hub: b.hub, active: true, createdAt: now, createdBy: bt ? 'SPMS (built-in Team Leader)' : 'SPMS (built-in Operations Manager)', pwAt: now };
       await FB.fs.collection('users').doc(email).set(d);
       sec = loadSecurity();   /* read again now that the staff entry exists (the rules let only staff read it) */
     }
     if (!d || !ROLE[d.role] || d.active === false) { fail(d && d.active === false ? 'Your access to SPMS was removed. Ask the Team Leader.' : 'Your login works, but you aren’t on the SPMS staff list yet. Ask the Team Leader to add you.'); await FB.auth.signOut().catch(() => {}); return; }
-    UI.profile = { id: d.sid || idFromEmail(email), email, role: d.role, name: d.name || email, title: d.title || roleName(d), hub: d.hub || '', full: !!(bt && bt.full && d.role === 'TL'), baseRole: d.role, wsLead: d.role === 'WS' && !!d.wsLead };
+    UI.profile = { id: d.sid || idFromEmail(email), email, role: d.role, name: d.name || email, title: d.title || roleName(d), hub: d.hub || '', full: !!(bt && bt.full && d.role === 'TL'), baseRole: d.role, wsLead: d.role === 'WS' && !!d.wsLead, alsoTech: d.role === 'WS' && d.alsoTech === true };   /* SPMS always opens in his saved role (Engineer mode: 8 Dec 2026) */
     UI.pwDoc = d;
     await sec;
     /* older accounts with no password date yet: start the 90-day clock now (the rules let a person set only their own pwAt/mustChange) */
@@ -8521,7 +8593,7 @@ const A = {
     if (ds.k === 'reset') { const s = UI.sheet; if (!s || s.name !== 'pwmail') return; try { await resetSend(s.d.email); toast('New code sent'); } catch (e) { toast(e.message, 'bad'); } return; }
     const d = UI.gateD || (UI.gateD = {}); if (el) el.disabled = true; try { await otpLoginSend(); d._sent = 1; d._err = ''; toast('New code sent'); } catch (e) { d._err = e.message; } if (UI.gate === 'otp') render();
   },
-  async signOut() { closeSheet(); UI.gate = null; if (UI.fbMode) { await dropPushToken(); FB.auth.signOut(); toast('Signed out'); return; } UI.uid = null; saveSession(); $('#scr').innerHTML = ''; render(); $('#scr').scrollTop = 0; toast('Signed out'); },
+  async signOut() { closeSheet(); UI.gate = null; if (UI.fbMode) { await dropPushToken(); try { await FB.auth.signOut(); } catch (e) { /* signed out here anyway */ } await clearSavedData(); return; } UI.uid = null; saveSession(); $('#scr').innerHTML = ''; render(); $('#scr').scrollTop = 0; toast('Signed out'); },
   tab(ds) { UI.tab = ds.v; render(); $('#scr').scrollTop = 0; },
   filter(ds) { UI.filter = ds.v; UI.tab = 'all'; render(); },
   invLoc(ds) { UI.invLoc = ds.v; render(); },
@@ -8619,6 +8691,9 @@ const A = {
   workAs(ds) { const me = ME(), lead = ds.v === 'WSL', stn = ds.v === 'STN', r = lead ? 'WS' : stn ? 'TECH' : ds.v; if (!me || !me.full || !ROLE[r]) return;
     if (stn && !HUBS.includes(STN_HUB)) { toast(`Add ${HUB_NAME[STN_HUB] || 'Suwaiq Hub'} (${STN_HUB}) in Database → Hubs first.`, 'bad'); return; }
     me.role = r; me.wsLead = lead; me.stn = stn ? STN_HUB : ''; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; const nm = lead ? WSL_NAME : stn ? STN_NAME : ROLE[r]; toast(r === me.baseRole ? `Back to ${nm}` : `Working as ${nm}${stn ? ' · ' + (HUB_NAME[STN_HUB] || STN_HUB) : ''}`); },   /* WSL: the Workshop Team Leader (16 Nov 2026); STN: the Station engineer at Suwaiq Hub (27 Nov 2026) */
+  /* Engineer mode (8 Dec 2026): a ticked Workshop person switches between Workshop and Engineer in his profile */
+  engMode(ds) { const me = ME(); if (!canEng(me)) return; const on = ds.v === 'TECH'; if (on === engOn(me)) return closeSheet();
+    me.role = on ? 'TECH' : 'WS'; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; toast(on ? 'Engineer mode · ask for parts like an engineer' : `Back to ${me.wsLead ? WSL_NAME : ROLE.WS}`); },
   reload() { try { location.reload(); } catch (e) { toast('Close and open the link again'); } },
   headsOpen(ds) { hideHeads(); openSheet(ds.s || 'job', { id: ds.id }); },
   headsClose() { hideHeads(); },
@@ -8839,6 +8914,7 @@ setInterval(() => { if (!ME() || UI.sheet) return; const a = document.activeElem
     /* Firebase build: never fall back to "this device only". No settings → "Not set up yet"; no internet → "Can't reach SPMS". */
     if (!(cfg && cfg.apiKey && cfg.projectId) || /PASTE|YOUR[-_ ]/i.test(cfg.apiKey + cfg.projectId)) { UI.shared = 'none'; UI.offReason = 'config'; render(); return; }
     DL = blobDownloads; UI.fbMode = true; UI.shared = 'live'; render(); registerSW();
+    try { if (sessionStorage.getItem(SIGNED_OUT)) { sessionStorage.removeItem(SIGNED_OUT); toast('Signed out'); } } catch (e) { /* no note */ }
     const V = FB_SDK;
     loadJs(V + 'firebase-app-compat.js').then(() => Promise.all([loadJs(V + 'firebase-auth-compat.js'), loadJs(V + 'firebase-firestore-compat.js')])).then(() => {
       const app = window.firebase.initializeApp(cfg), dbId = cfg.firestoreDatabaseId && cfg.firestoreDatabaseId !== '(default)' ? cfg.firestoreDatabaseId : '';
