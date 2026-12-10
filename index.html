@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-7++sINOia8UiBN2Ac1b+R2B4XiFFRGp9vrunXNrqW9k=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-XJwHSpDYCe2nKlY3lfmBZD/Gp3SU2ZYYnbBX4VaYmc4=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261210123736">
+<meta name="spms-build" content="20261210144919">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -577,32 +577,33 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .tbl tr[tabindex] { cursor: pointer; }
 .tbl tr[tabindex]:focus-visible td { background: var(--brand-soft); }
 .tbl tr.flag td { background: color-mix(in srgb, var(--bad-soft) 60%, transparent); }
-/* Spare parts out and in (10 Dec 2026): all 12 columns fit the screen, no scrolling right; long numbers and text wrap.
-   Where the report is narrower than 880 px (a phone, a tablet, a small window) each part is a block instead, with every
-   column name above its value. */
-.spio { container-type: inline-size; }
-.spio .tbl-wrap { overflow-x: visible; }
-.spio table.tbl { table-layout: fixed; font-size: 12.5px; }
-.spio .tbl th, .spio .tbl td { white-space: normal; overflow-wrap: anywhere; padding: 8px 6px; vertical-align: top; line-height: 1.3; }
-.spio .tbl th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: break-word; }
-.spio .tbl th:first-child, .spio .tbl td:first-child { padding-left: 12px; }
-.spio .tbl td.wrap { min-width: 0; }
-.spio .tbl td.mono { font-size: 11px; }
+/* Tables that fit the screen (10 Dec 2026): Spare parts out and in (.spio) and Free of cost (.foc). No scrolling right:
+   long numbers and text wrap inside their column. Where the report is narrower than 880 px (a phone, a tablet, a small
+   window) each row is a block instead, with every column name (data-l) above its value. */
+.fitc { container-type: inline-size; }
+.fitc .tbl-wrap { overflow-x: visible; }
+.fitc table.tbl { font-size: 12.5px; }
+.fitc .tbl th, .fitc .tbl td { white-space: normal; overflow-wrap: anywhere; padding: 8px 6px; vertical-align: top; line-height: 1.3; }
+.fitc .tbl th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: break-word; }
+.fitc .tbl th:first-child, .fitc .tbl td:first-child { padding-left: 12px; }
+.fitc .tbl td.wrap { min-width: 0; }
+.fitc .tbl td.mono { font-size: 11px; }
+.spio table.tbl { table-layout: fixed; }
 .spio .tbl th:nth-child(1) { width: 8.5%; } .spio .tbl th:nth-child(2), .spio .tbl th:nth-child(3) { width: 9.5%; }
 .spio .tbl th:nth-child(4), .spio .tbl th:nth-child(5) { width: 8%; } .spio .tbl th:nth-child(6) { width: 9%; }
 .spio .tbl th:nth-child(7), .spio .tbl th:nth-child(8), .spio .tbl th:nth-child(10) { width: 7.5%; }
 .spio .tbl th:nth-child(9) { width: 7%; } .spio .tbl th:nth-child(11) { width: 6.5%; } .spio .tbl th:nth-child(12) { width: 11.5%; }
 @container (max-width: 879px) {
-  .spio table.tbl, .spio .tbl tbody { display: block; }
-  .spio .tbl thead { display: none; }
-  .spio .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 8px 14px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
-  .spio .tbl tbody tr:first-child { border-top: 0; }
-  .spio .tbl td, .spio .tbl td:first-child { display: block; padding: 0; border: 0; font-size: 13.5px; }
-  .spio .tbl td.mono { font-size: 12.5px; }
-  .spio .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
-  .spio .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
-  .spio .tbl td:nth-child(2), .spio .tbl td:nth-child(12), .spio .tbl td[colspan] { grid-column: 1 / -1; }
-  .spio .tbl tr[data-a]:hover td { background: none; } .spio .tbl tr[data-a]:hover { background: var(--surface-2); }
+  .fitc table.tbl, .fitc .tbl tbody { display: block; }
+  .fitc .tbl thead { display: none; }
+  .fitc .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 8px 14px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
+  .fitc .tbl tbody tr:first-child { border-top: 0; }
+  .fitc .tbl td, .fitc .tbl td:first-child { display: block; padding: 0; border: 0; font-size: 13.5px; text-align: left; }
+  .fitc .tbl td.mono { font-size: 12.5px; }
+  .fitc .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
+  .fitc .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
+  .fitc .tbl td.wrap, .fitc .tbl td[colspan] { grid-column: 1 / -1; }
+  .fitc .tbl tr[data-a]:hover td { background: none; } .fitc .tbl tr[data-a]:hover { background: var(--surface-2); }
 }
 
 /* inventory groups, levels, report bars */
@@ -3384,7 +3385,7 @@ const lastUndo = j => { const u = j && Array.isArray(j.undo) ? j.undo[j.undo.len
    SPMS works out what to change back from the request itself: Repair finished, Scrapped by Workshop, Return sent to
    Stock and the Stock dispatch. Only when that step is the last one on the request (a reminder or a chargeable change
    after it doesn't count). */
-const UNDO_SKIP_ACT = ['Reminder sent', 'Marked as chargeable case', 'Chargeable case removed'];
+const UNDO_SKIP_ACT = ['Reminder sent', 'Marked as chargeable case', 'Chargeable case removed', 'Tagged free of cost to the customer', 'Free of cost tag taken off'];
 const WS_DONE = ['partName', 'partSn', 'diagnosis', 'fix', 'materials', 'used', 'notes', 'hours', 'rate', 'labour', 'matCost', 'total', 'outcome', 'doneAt', 'doneBy', 'days'];
 const RET_SENT = ['shippedAt', 'ref', 'via', 'courier', 'driver', 'company', 'receipt', 'logs', 'issue'];
 const DSP_ACT = ['Dispatched by Stock', 'Given to the driver for the courier', 'Ready to collect at Stock', 'Restock ready to collect', 'Refill ready to collect', 'Restock sent to van', 'Refill sent to the hub'];
@@ -3427,8 +3428,48 @@ async function legacyLogLines(j, e) {
 }
 const moveTxt = x => `${x.pn}${x.sn ? ' SN ' + x.sn : ' × ' + (x.qty || 1)}`;
 /* what undoing the step changes in stock and in other requests (shown before the Team Leader confirms) */
-function undoEffects(e) {
-  return [...(e.puts || []).map(p => `${moveTxt(p)} comes out of ${locName(p.loc)}`), ...(e.takes || []).map(t => `${moveTxt(t)} goes back into ${locName(t.from)}${t.bin ? ' · shelf ' + t.bin : e.legacy ? ' (shelf not known: set it in Inventory)' : ''}`), ...(e.made || []).map(k => `${k.id} (made by this step) is deleted`)];
+function undoEffects(e, del) {
+  return [...(e.puts || []).map(p => `${moveTxt(p)} comes out of ${locName(p.loc)}`), ...(e.takes || []).map(t => `${moveTxt(t)} goes back into ${locName(t.from)}${t.bin ? ' · shelf ' + t.bin : e.legacy ? ' (shelf not known: set it in Inventory)' : ''}`), ...(e.made || []).map(k => `${k.id} (made by this step) is ${del === false ? 'cancelled' : 'deleted'}`)];
+}
+/* ---------- go back to any earlier step (10 Dec 2026) ----------
+   Mohamed's request: a Team Leader can go back to any earlier stage, not only undo the last step. SPMS undoes the recorded
+   steps one at a time, newest first, until the request is at the stage he picked (up to the last UNDO_MAX steps), each
+   with the same reason and its own history line. Any Team Leader can do it for any hub. The Workshop Team Leader can do
+   it for the Workshop part of a request: back as far as the stage when the part reached the Workshop (WS_BACK; for a part
+   the Workshop added, also back to waiting for his approval). A request made by an undone step is deleted by Mohamed
+   Said; for anyone else it is cancelled (only he can delete requests, security review of 7 Dec 2026). */
+const WS_BACK = ['WORKSHOP', 'REPAIRING', 'REPAIRED', 'TO_CUST'];
+/* the steps that can be undone, newest first: each record must lead to the stage the newer one started from */
+function undoChain(j) {
+  const u = j && Array.isArray(j.undo) ? j.undo : [], out = []; let st = j && j.status;
+  for (let i = u.length - 1; i >= 0; i--) { const e = u[i]; if (!e || e.to !== st) break; out.push(e); st = e.from; }
+  if (!out.length) { const l = legacyUndo(j); if (l) out.push(l); }
+  return out;
+}
+/* the steps this person can undo on this request, newest first */
+function revertSteps(j, me) {
+  if (!j || !me) return [];
+  if (me.role === 'TL') return undoChain(j);
+  if (!isWsLead(me)) return [];
+  const out = [];
+  for (const e of undoChain(j)) { if (!(WS_BACK.includes(e.from) || (j.type === 'wsadd' && e.from === 'TL'))) break; out.push(e); }
+  return out;
+}
+const canRevert = (j, me) => revertSteps(j, me).length > 0;
+const undoRole = me => me && me.role === 'TL' ? ROLE.TL : WSL_NAME;
+/* the stock checks for going back several steps, on this phone's copy: each step in turn, as if the newer ones were undone */
+function checkRevertLocal(j, steps) {
+  const have = new Map(LINES.map(l => [l.key, { loc: l.loc, pn: l.pn, sn: l.sn, qty: qtyOf(l) }])), sns = new Set(LINES.filter(l => l.sn).map(l => normSN(l.sn)));
+  for (const e of steps) {
+    const what = `“${eng(e.action)}”`;
+    for (const p of e.puts || []) {
+      const l = have.get(p.key), n = p.sn ? 1 : +p.qty || 1;
+      if (!l || l.loc !== p.loc || normPN(l.pn) !== normPN(p.pn) || (p.sn ? normSN(l.sn) !== normSN(p.sn) : l.qty < n)) throw E(`Can’t go back past ${what}: ${moveTxt(p)} is no longer in ${locName(p.loc)} (it was sent, used or moved).`);
+      l.qty -= n; if (l.qty <= 0) { have.delete(p.key); if (l.sn) sns.delete(normSN(l.sn)); }
+    }
+    for (const x of e.takes || []) { if (x.sn) { if (sns.has(normSN(x.sn))) throw E(`Can’t go back past ${what}: serial number ${x.sn} is in the inventory again.`); sns.add(normSN(x.sn)); } }
+    for (const k of e.made || []) { const c = JOB(k.id); if (c && c.status !== k.st) throw E(`Can’t go back past ${what}: ${k.id}, made by that step, has moved on (${stLabel(c)}). Undo its steps first.`); }
+  }
 }
 /* the checks on this phone's copy of the stock and requests (done again on the saved data when it runs) */
 function checkUndoLocal(j, e) {
@@ -3441,18 +3482,34 @@ function checkUndoLocal(j, e) {
   for (const k of e.made || []) { const c = JOB(k.id); if (c && c.status !== k.st) throw E(`${k.id}, made by this step, has moved on (${stLabel(c)}). Undo its steps first.`); }
 }
 function checkUndo(j, d) {
-  const e = lastUndo(j); if (!e) throw E('There is no step to undo on this request.');
-  if (!String((d && d.uwhy) || '').trim()) throw E('Write why the step is undone.');
-  checkUndoLocal(j, e);
-  return `Undo “${e.action}”? The request goes back to “${stLabel(Object.assign({}, j, { status: e.from }))}”.`;
+  const all = revertSteps(j, ME()), n = Math.max(1, +(d && d.uback) || 1), steps = all.slice(0, n);
+  if (!steps.length) throw E('There is no step to undo on this request.');
+  if (steps.length < n) throw E('This request has moved on since you opened it. Close and reopen it.');
+  if (!String((d && d.uwhy) || '').trim()) throw E(n > 1 ? 'Write why the request goes back.' : 'Write why the step is undone.');
+  if (n === 1) checkUndoLocal(j, steps[0]); else checkRevertLocal(j, steps);
+  const back = `“${stLabel(Object.assign({}, j, { status: steps[n - 1].from }))}”`;
+  return n === 1 ? `Undo “${steps[0].action}”? The request goes back to ${back}.` : `Undo the last ${n} steps? The request goes back to ${back}.`;
 }
-async function tlUndo(id, d) {
-  const me = mustRole('TL'), j0 = JOB(id); if (!j0) throw E('This request no longer exists.');
-  if (!inMyHub(jobHub(j0), me)) throw E(`This request belongs to ${HUB_NAME[jobHub(j0)] || jobHub(j0)}.`);
-  const why = String((d && d.uwhy) || '').trim(); if (!why) throw E('Write why the step is undone.');
+/* undo the last step (the Team Leader's button since 15 Nov 2026) */
+async function tlUndo(id, d) { return revertTo(id, Object.assign({}, d, { uback: 1 })); }
+/* go back n steps (10 Dec 2026): one step at a time; if one can't be undone, the request stays where the last one left it */
+async function revertTo(id, d) {
+  const me = ME(); if (!me || !(me.role === 'TL' || isWsLead(me))) throw E('Only a Team Leader or the Workshop Team Leader can go back to an earlier step.');
+  if (!JOB(id)) throw E('This request no longer exists.');
+  if (!revertSteps(JOB(id), me).length) throw E(me.role !== 'TL' && undoChain(JOB(id)).length ? 'The Workshop Team Leader can only undo Workshop steps (from when the part reached the Workshop).' : 'There is no step to undo on this request.');
+  const n = Math.max(1, Math.min(UNDO_MAX, +(d && d.uback) || 1)), why = String((d && d.uwhy) || '').trim();
+  if (!why) throw E(n > 1 ? 'Write why the request goes back.' : 'Write why the step is undone.');
+  let doc = null;
+  for (let k = 1; k <= n; k++) {
+    try { doc = await undoOne(id, why, me, k, n); }
+    catch (x) { if (k === 1) throw x; throw E(`${k - 1} of ${n} steps were undone; the next one can’t be: ${x.message} The request is now at “${stLabel(JOB(id) || doc)}”.`); }
+  }
+  return doc;
+}
+async function undoOne(id, why, me, k, n) {
   const done = await withLocks(['jobs/' + id], async () => {
     const j = await api.get('jobs', id); if (!j) throw E('This request no longer exists.'); normJob(j);
-    const e = lastUndo(j); if (!e) throw E('This request has moved on since you opened it. Close and reopen it.');
+    const e = revertSteps(j, me)[0]; if (!e) throw E('This request has moved on since you opened it. Close and reopen it.');
     checkUndoLocal(j, e);
     const kids = [];
     for (const k of e.made || []) { const c = await api.get('jobs', k.id); if (!c) continue; if (c.status !== k.st) throw E(`${k.id}, made by this step, has moved on (${stLabel(normJob(c))}). Undo its steps first.`); kids.push(c); }
@@ -3476,16 +3533,20 @@ async function tlUndo(id, d) {
       const t = doc.ws.tm, cur = j.ws && j.ws.tm, acc = cur && cur.since == null && +cur.acc >= (+t.acc || 0) ? +cur.acc : (+t.acc || 0) + Math.max(0, (+e.at || now) - t.since);   /* the time the step counted */
       doc.ws = Object.assign({}, doc.ws, { tm: Object.assign({}, t, { acc, since: null }) });
     }
-    const fx = undoEffects(Object.assign({}, e, { made: kids.map(c => ({ id: c.id })) }));
+    const del = isTM(me), fx = undoEffects(Object.assign({}, e, { made: kids.map(c => ({ id: c.id })) }), del);
     Object.assign(doc, { status: e.from, open: isOpenStatus(e.from), updatedAt: now, updatedBy: me.name,
-      history: (j.history || []).concat([{ at: now, by: me.name, byId: me.id || '', role: ROLE.TL, action: 'Step undone by Team Leader', note: `${e.action}${e.by ? ' (' + e.by + ')' : ''}: ${why}${fx.length ? ' · ' + fx.join(' · ') : ''}` }]) });
+      history: (j.history || []).concat([{ at: now, by: me.name, byId: me.id || '', role: undoRole(me), action: me.role === 'TL' ? 'Step undone by Team Leader' : 'Step undone by Workshop Team Leader', note: `${e.action}${e.by ? ' (' + e.by + ')' : ''}: ${why}${n > 1 ? ` · going back ${n} steps (${k} of ${n})` : ''}${fx.length ? ' · ' + fx.join(' · ') : ''}` }]) });
     /* a recorded step leaves the records; an older step (worked out, not recorded) leaves them as they are */
     const und = e.legacy ? j.undo : (j.undo || []).slice(0, -1);
     if (Array.isArray(und)) doc.undo = und; else delete doc.undo;
     try { await saveJob(doc); } catch (x) { await undoMoves(); throw x; }
-    /* 4. the requests the step made (nobody has acted on them) are deleted */
+    /* 4. the requests the step made (nobody has acted on them) are deleted by Mohamed Said, cancelled by anyone else */
     const gone = new Set();
-    for (const c of kids) { try { await api.del('jobs', c.id); gone.add(c.id); } catch (x) { console.warn('undo', x); } }
+    for (const c of kids) {
+      if (del) { try { await api.del('jobs', c.id); gone.add(c.id); } catch (x) { console.warn('undo', x); } continue; }
+      try { await saveJob(Object.assign({}, c, { status: 'CANCELLED', open: false, closedAt: now, outcome: 'Cancelled: the step that made it was undone', updatedAt: now, updatedBy: me.name,
+        history: (c.history || []).concat([{ at: now, by: me.name, byId: me.id || '', role: undoRole(me), action: 'Cancelled: the step that made it was undone', note: `“${e.action}” on ${j.id} was undone: ${why}` }]) })); } catch (x) { console.warn('undo', x); }
+    }
     if (gone.size) { if (ARCHIVE) ARCHIVE = ARCHIVE.filter(x => !gone.has(x.id)); JOBS_RECENT = JOBS_RECENT.filter(x => !gone.has(x.id)); JOBS_OPEN = JOBS_OPEN.filter(x => !gone.has(x.id)); mergeJobs(); }
     /* 5. a finished request already in the engineer's settled budget total comes out of it (it is counted again when it finishes) */
     if (!j.open && j.closedAt && doc.open) { try { await budgetUnsettle(j); } catch (x) { console.warn('budget', x); } }
@@ -3514,6 +3575,36 @@ async function budgetUnsettle(j) {
     await api.set('budgets', id, doc); BUDGETS[id] = Object.assign({}, doc, { id });
   });
 }
+
+/* ---------- free of cost to the customer (10 Dec 2026) ----------
+   Mohamed's request: the Workshop Team Leader can tag any part in SPMS as free of cost to the customer; a Workshop person
+   can tag a part after the Workshop repaired it. The Workshop Team Leader and the Team Leaders can take the tag off, with
+   a reason. The request keeps foc: { by, byId, role, at, note } (and focOff: the last time it was taken off), with a line
+   in its history; the status doesn't change. The Free of cost report (Reports, and a card on the dashboard) lists them. */
+const wsRepaired = j => !!(j && j.ws && j.ws.doneAt && j.ws.outcome === 'Repaired');
+const focAble = j => !!j && !isSvc(j) && j.type !== 'ret';   /* a request with a part: not a return of van or hub stock, not a case with no part */
+const canFoc = (j, me) => !!me && focAble(j) && !j.foc && me.role === 'WS' && (isWsLead(me) || wsRepaired(j));
+const canFocOff = (j, me) => !!me && !!(j && j.foc) && (me.role === 'TL' || isWsLead(me));
+function checkFoc(j, d, off) {
+  const me = ME();
+  if (off ? !canFocOff(j, me) : !canFoc(j, me)) throw E(off ? 'Only the Workshop Team Leader or a Team Leader can take off the free of cost tag.' : j && j.foc ? 'This part is already tagged free of cost.' : 'Only the Workshop Team Leader, or the Workshop after repairing the part, can tag it free of cost.');
+  if (off && !String((d && d.focwhy) || '').trim()) throw E('Write why the tag is taken off.');
+  return off ? 'Take off the free of cost tag?' : 'Tag this part free of cost to the customer?';
+}
+async function setFoc(id, d, off) {
+  const me = ME(), why = String((d && (off ? d.focwhy : d.focnote)) || '').trim();
+  return withLocks(['jobs/' + id], async () => {
+    const j = await api.get('jobs', id); if (!j) throw E('This request no longer exists.'); normJob(j);
+    checkFoc(j, d, off);
+    const now = Date.now(), who = { by: me.name, byId: me.id || '', role: me.role === 'TL' ? ROLE.TL : isWsLead(me) ? WSL_NAME : ROLE.WS, at: now, note: why };
+    const doc = Object.assign({}, j, { updatedAt: now, updatedBy: me.name, history: (j.history || []).concat([{ at: now, by: me.name, byId: me.id || '', role: who.role, action: off ? 'Free of cost tag taken off' : 'Tagged free of cost to the customer', note: why }]) });
+    if (off) { doc.focOff = Object.assign({}, who, { was: j.foc }); delete doc.foc; } else doc.foc = who;
+    return saveJob(doc);
+  });
+}
+/* what the part is worth: the Workshop's repair cost when it was repaired, else the part's value */
+const focValue = j => j && j.ws && +j.ws.total > 0 ? r3(+j.ws.total) : r3((+(j.unit != null ? j.unit : part(focPn(j)).price) || 0) * (j.ret && j.ret.qty ? +j.ret.qty : +(j.qtyApproved || j.qty) || 1));
+const focPn = j => (j && (j.pn || (j.ret && j.ret.pn))) || '';
 
 /* ---------- engineer van stock & Auto-Rep ---------- */
 /* A part from the engineer's own van: he asks first (part, service call, machine), the Team Leader approves or rejects,
@@ -4036,6 +4127,7 @@ function kindPills(j) {
   else if (j.chargeable) s += '<span class="pill">Chargeable</span>';
   if (fromHub(j)) s += `<span class="pill">From ${esc(j.hub)} stock</span>`;
   if (j.backorder) s += '<span class="pill">Back-order</span>';
+  if (j.foc) s += '<span class="pill">Free of cost</span>';   /* 10 Dec 2026 */
   if (j.split) s += '<span class="pill">Separate return</span>';
   if (j.urgency === 'urgent' && isOpenStatus(j.status)) s += '<span class="pill p1">Urgent</span>';
   return s;
@@ -4362,7 +4454,7 @@ function dbView(me) {
     ${UI.fbMode ? '' : `<div class="card"><div class="sec-h" style="padding:0"><h2>Passwords</h2><button class="btn sm sec" data-a="sheet" data-s="pwreset">${ic('ret', 'sm')}Reset a password</button></div><span class="hint">Everyone can change their own password in their profile</span></div>`}
     <div class="card"><div class="sec-h" style="padding:0"><h2>Machine list</h2><button class="btn sm sec" data-a="sheet" data-s="machines">${ic('sheet', 'sm')}${UI.machInfo ? 'Update' : 'Import Excel'}</button></div><span class="hint">${ensureMachines(() => { if (UI.tab === 'db') render(); }) && UI.machInfo ? `${UI.machInfo.n.toLocaleString('en-GB')} machines · engineers type the ATM code or serial number and SPMS fills in the rest` : MACHINES ? 'No machines yet. Import the ATM / CDM list so new requests fill in the machine details.' : 'Loading…'}</span></div>
     <div class="card"><div class="sec-h" style="padding:0"><h2>Hubs</h2><button class="btn sm sec" data-a="sheet" data-s="hubs">${ic('edit', 'sm')}Manage hubs</button></div><div class="chips">${HUB_INFO.map(h => `<span class="chip plain" title="${esc(h.name)}"><b>${esc(h.code)}</b>&nbsp;${esc(h.name)}${h.country ? ' · ' + esc(h.country) : ''}</span>`).join('')}</div></div>
-    <button class="btn" data-a="excel">${ic('download', 'sm')}Download Excel · 11 sheets, with graphs</button>
+    <button class="btn" data-a="excel">${ic('download', 'sm')}Download Excel · 12 sheets, with graphs</button>
     ${isTM(me) ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Delete requests</h2><button class="btn sm danger" data-a="sheet" data-s="deljobs">${ic('ban', 'sm')}Choose…</button></div><span class="hint">Delete one or more requests made for testing, open or finished. All other requests stay.</span></div>
     <div class="card"><div class="sec-h" style="padding:0"><h2>Test data</h2><button class="btn sm danger" data-a="sheet" data-s="wipe">${ic('ban', 'sm')}Delete…</button></div><span class="hint">Clear the requests, inventory log and stock left over from testing, so the reports and the dashboard start from zero</span></div>` : ''}
     <section class="blk"><div class="sec-h"><h2>All records</h2>${JOBS.length > rows.length ? `<span class="t3 muted">Newest ${rows.length} of ${JOBS.length}</span>` : ''}</div><div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0" aria-label="Open ${esc(j.id)}" class="${isLate(j) ? 'flag' : ''}"><td class="mono">${esc(j.id)}</td><td>${esc({ req: 'Request', rep: 'Van restock', van: 'Van use' }[j.type] || 'Request')}</td><td>${esc(j.techName)}</td><td>${esc(j.pn)} × ${jobQty(j)}</td><td class="mono">${esc(j.scn || '')}</td><td>${esc(stLabel(j))}</td><td class="mono">${esc(j.ret ? j.ret.sn : '')}</td><td class="r">${j.ws && j.ws.total != null ? money(j.ws.total) : ''}</td></tr>`).join('') || `<tr><td colspan="${cols.length}" class="muted">No records yet.</td></tr>`}</tbody></table></div>${allLoaded() ? '' : `<button class="btn sec block" data-a="older">${ic('clock', 'sm')}Load older requests</button>`}</section>`;
@@ -4645,22 +4737,39 @@ function altActions(j, me) {
   if (me.role === 'WS' && j.status === 'REPAIRING' && myTurn(j, me) && tmState(j) !== 'new' && d0(j)) out.push(['fixtime', 'Correct repair time']);
   if (me.role === 'WS' && j.status === 'REPAIRING' && myTurn(j, me) && d0(j)) out.push(['scrap', isCustPart(j) ? 'Can’t be repaired · back to the customer' : 'Scrap · can’t be repaired']);
   if (canFixDn(j, me)) out.push(['dnfix', 'Replace Delivery Note photo']);   /* a wrong file: the Team Leader puts the right one (8 Dec 2026) */
-  if (me.role === 'TL' && lastUndo(j) && inMyHub(jobHub(j), me)) out.push(['undo', 'Undo the last step']);
+  if (canFoc(j, me)) out.push(['foc', 'Tag free of cost']);   /* free of cost to the customer (10 Dec 2026) */
+  if (canFocOff(j, me)) out.push(['focoff', 'Take off free of cost']);
+  out.push(...revertAlts(j, me));   /* undo the last step, or go back to any earlier step (10 Dec 2026) */
   return out.concat(slaAlts(j, me));   /* SLA hold (20 Nov 2026) */
 }
 const d0 = () => !(UI.sheet && UI.sheet.d.mode === 'finish');
-/* the Team Leader undoes the last step of a request (15 Nov 2026): the panel shows the step, where the request goes
-   back to and what changes in stock, and asks why */
-function undoForm(j, d) {
-  const e = lastUndo(j), title = 'Undo the last step';
-  if (!e) return { title, form: box('<p style="margin:0">There is no step to undo on this request.</p>'), op: null };
-  const fx = undoEffects(e), back = stLabel(Object.assign({}, j, { status: e.from }));
-  return { title, form: box(`<p style="margin:0">Last step: <b>${esc(eng(e.action))}</b>${e.by ? ' · ' + esc(e.by) : ''}${e.role ? ' (' + esc(eng(e.role)) + ')' : ''} · ${fmtDT(e.at)}</p>
-      <p style="margin:0">The request goes back to <b>${esc(back)}</b>${e.from === e.to ? '' : ', so that step can be done again'}.</p>
-      ${e.legacy ? '<p class="t2" style="margin:0">This step was made before SPMS kept undo records, so SPMS works out what to change back from the request.</p>' : ''}
+/* the Team Leader undoes the last step of a request (15 Nov 2026), or goes back to any earlier step (10 Dec 2026; also the
+   Workshop Team Leader, for the Workshop part): the panel shows the steps, where the request goes back to and what changes
+   in stock, and asks why */
+const revertAlts = (j, me) => { const n = revertSteps(j, me).length; return n ? [['undo', 'Undo the last step']].concat(n > 1 ? [['back', 'Go back to an earlier step']] : []) : []; };
+function undoForm(j, d, many) {
+  const me = ME(), all = revertSteps(j, me), title = many ? 'Go back to an earlier step' : 'Undo the last step';
+  if (!all.length) return { title, form: box('<p style="margin:0">There is no step to undo on this request.</p>'), op: null };
+  if (!many) d.uback = 1; else if (!(+d.uback >= 1 && +d.uback <= all.length)) d.uback = Math.min(2, all.length);
+  const n = +d.uback, steps = all.slice(0, n), e = all[0], del = isTM(me);
+  const at = st => stLabel(Object.assign({}, j, { status: st })), fx = [].concat(...steps.map(s => undoEffects(s, del))), back = at(steps[n - 1].from);
+  const stepTxt = s => `${esc(eng(s.action))}${s.by ? ' · ' + esc(s.by) : ''} · ${fmtDT(s.at)}`;
+  const pick = many ? fld('Go back to', `<div class="opts">${all.map((s, i) => { const on = i + 1 === n; return `<button type="button" class="opt ${on ? 'on' : ''}" aria-pressed="${on}" data-a="set" data-k="uback" data-v="${i + 1}"><span class="radio"></span><span class="main"><span class="t1">${esc(at(s.from))}</span><span class="t2">Before: ${stepTxt(s)}</span><span class="t3">Undoes ${i + 1} step${i ? 's' : ''}</span></span></button>`; }).join('')}</div>`, me.role === 'TL' ? 'The newest first. Every step after the one you pick is undone, newest first.' : 'The Workshop steps, newest first. Every step after the one you pick is undone, newest first.') : '';
+  return { title, form: box(`${many ? pick + `<p style="margin:0">The request goes back to <b>${esc(back)}</b>. ${n === 1 ? 'This step is undone' : `These ${n} steps are undone`}: ${steps.map(s => `<b>${esc(eng(s.action))}</b>`).join(', ')}.</p>` : `<p style="margin:0">Last step: <b>${esc(eng(e.action))}</b>${e.by ? ' · ' + esc(e.by) : ''}${e.role ? ' (' + esc(eng(e.role)) + ')' : ''} · ${fmtDT(e.at)}</p>
+      <p style="margin:0">The request goes back to <b>${esc(back)}</b>${e.from === e.to ? '' : ', so that step can be done again'}.</p>`}
+      ${steps.some(s => s.legacy) ? '<p class="t2" style="margin:0">This step was made before SPMS kept undo records, so SPMS works out what to change back from the request.</p>' : ''}
       ${fx.length ? `<div class="t2">Also:</div><ul class="t2" style="margin:0;padding-left:20px">${fx.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${area(d, 'uwhy', 'Why is it undone? *', 'e.g. Scrapped by mistake: the part can be repaired')}<span class="hint">The history keeps the step and the undo. The request shows again in the To do list of whoever does that step.</span>`),
-    op: { label: 'Undo step', cls: 'danger', danger: true, yes: 'Yes, undo it', check: () => checkUndo(j, d), run: () => tlUndo(j.id, d), stay: true, ok: 'Step undone' } };
+      ${area(d, 'uwhy', many ? 'Why does it go back? *' : 'Why is it undone? *', 'e.g. Scrapped by mistake: the part can be repaired')}<span class="hint">The history keeps the steps and the undo. The request shows again in the To do list of whoever does the next step.</span>`),
+    op: { label: n === 1 ? 'Undo step' : `Go back ${n} steps`, cls: 'danger', danger: true, yes: n === 1 ? 'Yes, undo it' : 'Yes, go back', check: () => checkUndo(j, d), run: () => revertTo(j.id, d), stay: true, ok: n === 1 ? 'Step undone' : `Back to “${back}”` } };
+}
+/* free of cost to the customer (10 Dec 2026): the Workshop Team Leader tags any part, the Workshop a part it repaired;
+   the Workshop Team Leader or a Team Leader takes the tag off, with a reason */
+function focForm(j, d, off) {
+  const f = j.foc || {};
+  return { title: off ? 'Take off free of cost' : 'Tag free of cost', form: box(off
+      ? `<p style="margin:0">Tagged free of cost to the customer by <b>${esc(f.by || '')}</b>${f.at ? ', ' + fmtDT(f.at) : ''}${f.note ? ': ' + esc(f.note) : ''}.</p>${area(d, 'focwhy', 'Why is the tag taken off? *', 'e.g. Tagged by mistake: the customer pays')}<span class="hint">The part leaves the Free of cost report. The history keeps both.</span>`
+      : `<p style="margin:0">The customer is not charged for this part${wsRepaired(j) ? ' or its repair' : ''}. It shows in the Free of cost report on the dashboard.</p>${area(d, 'focnote', 'Note (optional)', 'e.g. Under warranty')}`),
+    op: { label: off ? 'Take off the tag' : 'Tag free of cost', cls: off ? 'danger' : 'ok', danger: off, yes: off ? 'Yes, take it off' : 'Yes, tag it', check: () => checkFoc(j, d, off), run: () => setFoc(j.id, d, off), stay: true, ok: off ? 'Free of cost tag taken off' : 'Tagged free of cost' } };
 }
 /* the Team Leader replaces a wrong photo (8 Dec 2026): the SAR of a chargeable case with no part (before approving) or
    the Delivery Note of a cash-charge return */
@@ -4691,6 +4800,9 @@ function altForm(j, me, d) {
     case 'scrap': if (isCustPart(j)) return { title: 'Can’t be repaired', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? It is ${esc(j.customer)}’s part: it goes to Stock, who sends it back to the customer unrepaired.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Send to Stock', danger: true, yes: 'Yes, send it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Sent to Stock, to go back to the customer' } };
       return { title: 'Scrap the part', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? Scrap it here. It goes to the scrap pool (its good pieces can be used in other repairs) and the request closes.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Scrap part', cls: 'danger', danger: true, yes: 'Yes, scrap it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Scrapped. The part is in the scrap pool.' } };
     case 'undo': return undoForm(j, d);
+    case 'back': return undoForm(j, d, true);
+    case 'foc': return focForm(j, d, false);
+    case 'focoff': return focForm(j, d, true);
     case 'dnfix': return fixPhotoForm(j, d, 'dn');
     case 'fixtime': return { title: 'Correct repair time', form: box(`<p style="margin:0">Timer now: <b data-timer="${esc(j.id)}">${fmtDur(repairMs(j))}</b>. Enter the time actually worked so far. ${tmState(j) === 'running' ? 'The timer keeps running from the corrected time.' : ''}</p><div class="two">${inp(d, 'fh', 'Hours', '0', { type: 'number', num: true })}${inp(d, 'fm', 'Minutes', '0', { type: 'number', num: true })}</div>${inp(d, 'fwhy', 'Why are you correcting it? *', 'e.g. Forgot to start the timer')}<span class="hint">The Team Leader sees every correction in the repair report and the Excel file.</span>`), op: { label: 'Save time', run: () => wsFixTime(j.id, d), stay: true, ok: 'Repair time corrected' } };
   }
@@ -5205,7 +5317,7 @@ SH.sendback = d => {
 function retSheet(j, d) {
   const me = ME(), turn = myTurn(j, me), items = j.items || [], b = j.back || {}, open = j.status === 'RETURNING', n = jobQty(j);
   /* the Team Leader undoes the last step (15 Nov 2026) */
-  if (d.alt === 'undo') { const a = undoForm(j, d); return { title: a.title, sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body: a.form + histFold(j, false), op: a.op }; }
+  if (d.alt === 'undo' || d.alt === 'back') { const a = undoForm(j, d, d.alt === 'back'); return { title: a.title, sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body: a.form + histFold(j, false), op: a.op }; }
   const fact = (k, v) => v ? `<div class="fact"><span>${k}</span><b>${v}</b></div>` : '';
   let body = `<div class="card"><div class="chips"><b class="num">${n} part${n === 1 ? '' : 's'}</b>${stChip(j)}${kindPills(j)}</div><div class="jh-t">${esc(j.desc || 'Return to the Main Hub')}</div>
     <div class="facts">${fact('Engineer', esc(j.techName))}${fact('From', esc(locName(j.from)))}${fact('To', esc(HUB_NAME[j.hub] || j.hub))}${fact('Sent', fmtDT(j.createdAt))}${fact('How', esc(viaTxt(b)))}${fact('Reference', b.ref ? `<span class="mono">${esc(b.ref)}</span>` : '')}${fact('Note', esc(b.note || ''))}</div>${photoStrip(b.receipt, 'Courier receipt')}</div>`;
@@ -5221,7 +5333,7 @@ function retSheet(j, d) {
     if ((b.missing || []).length) body += `<div class="alert warn wrap"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>Not received at the Main Hub</b><span class="s">${esc(b.missing.join(', '))} · back in ${esc(locName(j.from))}</span></div></div>`;
     if (open && me && me.role === 'TECH' && j.techId === me.id) op = { label: 'Cancel this return', danger: true, yes: 'Yes, cancel', check: () => `Cancel this return? The parts go back to ${locName(j.from)}.`, run: () => techCancelBack(j.id), ok: `Cancelled · the parts are back in ${locName(j.from)}` };
   }
-  if (me && me.role === 'TL' && lastUndo(j) && inMyHub(jobHub(j), me)) body += `<div class="alts"><button class="btn sm sec" data-a="alt" data-v="undo">Undo the last step</button></div>`;
+  { const ra = revertAlts(j, me); if (ra.length) body += `<div class="alts">${ra.map(([v, l]) => `<button class="btn sm sec" data-a="alt" data-v="${v}">${esc(l)}</button>`).join('')}</div>`; }
   body += histFold(j, turn);
   return { title: turn && open ? stNext(j) : 'Return to the Main Hub', sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body, op };
 }
@@ -5246,7 +5358,7 @@ function svcSheet(j, d) {
   const me = ME(), turn = myTurn(j, me);
   const fact = (k, v) => v ? `<div class="fact"><span>${k}</span><b>${v}</b></div>` : '';
   const sub = `${esc(j.techName)} · <span class="mono">${esc(j.scn || j.id)}</span>`;
-  if (d.alt === 'undo') { const a = undoForm(j, d); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }
+  if (d.alt === 'undo' || d.alt === 'back') { const a = undoForm(j, d, d.alt === 'back'); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }
   if (d.alt === 'sarfix') { const a = fixPhotoForm(j, d, 'sar'); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }   /* 8 Dec 2026 */
   if (/^hold/.test(d.alt || '')) { const a = slaAltForm(j, me, d); return { title: a.title, sub, body: a.form + histFold(j, false), op: a.op }; }
   if (d.alt === 'cancel') return { title: 'Cancel chargeable case', sub, body: box(`<p style="margin:0">Cancel the chargeable case <b>${esc(j.work || '')}</b> on <span class="mono">${esc(j.scn)}</span>? Use this when it was sent by mistake.</p>${area(d, 'cnote', 'Reason (optional)', 'e.g. Wrong machine')}`) + histFold(j, false),
@@ -5269,7 +5381,7 @@ function svcSheet(j, d) {
   const alts = [];
   if (me && me.role === 'TECH' && j.techId === me.id && j.status === 'TL') alts.push(['cancel', 'Cancel']);
   if (canFixSar(j, me)) alts.push(['sarfix', 'Replace SAR photo']);   /* a wrong file: the Team Leader puts the right one (8 Dec 2026) */
-  if (me && me.role === 'TL' && lastUndo(j) && inMyHub(jobHub(j), me)) alts.push(['undo', 'Undo the last step']);
+  alts.push(...revertAlts(j, me));   /* 10 Dec 2026 */
   for (const x of slaAlts(j, me)) alts.push(x);
   if (alts.length) body += `<div class="alts">${alts.map(([v, l]) => `<button class="btn sm sec" data-a="alt" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
   body += `<details class="fold"><summary>Details<span class="t3 mono">${esc(j.id)}</span></summary><div class="fold-b">${dl([['Reference', `<span class="mono">${esc(j.id)}</span>`], ['Hub', esc(HUB_NAME[jobHub(j)] || jobHub(j))], j.model && ['Model', esc(j.model)], j.site && j.customer && ['Site', esc(j.site)],
@@ -6107,7 +6219,7 @@ SH.help = d => {
 /* ==========================================================================
    Reports for the Team Leader and the Operations Manager (on screen) and the Excel workbook
    ========================================================================== */
-const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
+const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
 function reportsView(me) {
   if (!['TL', 'MGR'].includes(me.role) && !isWsLead(me)) return '<div class="err">Only the Team Leader, the Operations Manager or the Workshop Team Leader can see reports.</div>';
   const r = REPORTS.some(x => x[0] === UI.report) ? UI.report : 'dash';
@@ -6382,6 +6494,7 @@ function repDash() {
     ${machinesCard(jobs, r, M)}
     ${stockCard(S, dashLog.rows)}
     ${moneyCard(jobs, r, S)}
+    ${focCard(jobs, r)}
     ${M.partial ? '<p class="note">Some sections count the requests loaded on this phone, which may not reach back to the start of this period. The Excel file counts every record.</p>' : ''}
     <div class="card dcard xl-card"><span class="lead info">${ic('sheet')}</span><div class="main"><b>Excel workbook</b><span class="hint">The first sheet, “Dashboard”, has the numbers with graphs. It counts every record.</span></div><button class="btn sm" data-a="excel">${ic('download', 'sm')}Download</button></div>
   </div>`;
@@ -6534,7 +6647,7 @@ function spioTable() {
   const rows = spioRows(JOBS);
   /* 10 Dec 2026: the section's class spio makes all 12 columns fit the screen (head.html); data-l is the column name,
      shown above each value on a phone, where each part is a block instead of a table row */
-  return `<section class="blk spio"><div class="sec-h"><h2>Spare parts out and in</h2><span class="t3 muted">${rows.length}</span></div>${tbl(SPIO_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${spioCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : i === 11 || i === 1 ? 'wrap' : ''}" data-l="${esc(SPIO_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No parts went out for a machine in this period.')}
+  return `<section class="blk spio fitc"><div class="sec-h"><h2>Spare parts out and in</h2><span class="t3 muted">${rows.length}</span></div>${tbl(SPIO_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${spioCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : i === 11 || i === 1 ? 'wrap' : ''}" data-l="${esc(SPIO_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No parts went out for a machine in this period.')}
     ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${allLoaded() ? '' : '<p class="note">The screen uses the requests loaded on this device. The Excel file has them all.</p>'}</section>`;
 }
 function sioList() {
@@ -6566,6 +6679,46 @@ async function sioExcel() {
       ['Moves', ['When', 'In / out', 'Units', 'Event', 'Part number', 'Part name', 'Serial number', 'From', 'To', 'By', 'Reference', 'Note'], rows.map(({ e, d }) => [fmtDT(e.at), d > 0 ? 'In' : 'Out', Math.abs(d), eng(e.t), e.pn, partName(e.pn) || '', e.sn || '', locName(e.from), locName(e.to), e.by || '', e.ref || '', eng(e.note || '')])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
   finally { sioBusy = false; }
+}
+/* ---------- Reports → Free of cost (10 Dec 2026): every part tagged free of cost to the customer, newest first ---------- */
+const FOC_HEAD = ['Tagged on', 'Part Number', 'Description', 'Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Value (OMR)', 'Tagged by', 'Note', 'Request'];
+const FOC_SHOW = [0, 1, 2, 3, 4, 6, 7, 9, 10, 11];   /* the columns on screen; the Excel file has them all */
+function focCells(j) {
+  const f = j.foc || {}, pn = focPn(j), sns = ((j.dispatch && j.dispatch.items) || []).map(x => x.sn).filter(Boolean);
+  const sn = j.ret && j.ret.sn ? j.ret.sn : sns.length ? sns.join(', ') : '× ' + jobQty(j);
+  return [fmtD(f.at), pn, (j.ws && j.ws.partName) || (j.ret && j.ret.name) || j.desc || partName(pn) || '', sn, j.customer || '', j.site || '', j.machine || '', j.techName || j.byName || '', j.scn || '', focValue(j), f.by || '', f.note || '', j.id];
+}
+const focRows = (jobs, r) => jobs.filter(j => j.foc && (!r || (+j.foc.at >= r.start && +j.foc.at < r.end))).sort((a, b) => b.foc.at - a.foc.at);
+function focTable(rows) {
+  const cls = i => [1, 3, 6].includes(i) ? 'mono' : i === 9 ? 'r' : [2, 11].includes(i) ? 'wrap' : '';
+  return `<section class="blk foc fitc"><div class="sec-h"><h2>Parts free of cost</h2><span class="t3 muted">${rows.length}</span></div>${tbl(FOC_SHOW.map(i => FOC_HEAD[i]), rows.slice(0, 300).map(j => { const c = focCells(j); return `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${FOC_SHOW.map(i => `<td class="${cls(i)}" data-l="${esc(FOC_HEAD[i])}">${esc(i === 9 ? (c[i] ? money(c[i]) : '') : c[i])}</td>`).join('')}</tr>`; }), 'No part was tagged free of cost in this period.')}${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}</section>`;
+}
+function focList() {
+  const rows = focRows(JOBS, wspRange('focMode'));
+  return `<div class="kpis">${kpi('Parts free of cost', nf(rows.length))}${kpi('Value', money(sum(rows, focValue)).replace('OMR ', '') + '<small>OMR</small>')}</div>${focTable(rows)}`;
+}
+function repFoc() {
+  const r = wspRange('focMode');
+  return `<div class="filters" role="group" aria-label="Period">${WSP_RANGES.map(([v, l]) => `<button class="${r.mode === v ? 'on' : ''}" aria-pressed="${r.mode === v}" data-a="focMode" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="card">${cardH('Free of cost · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), allLoaded() ? '' : 'newest requests')}<span class="hint">Every part tagged free of cost to the customer, newest first: by the Workshop Team Leader, or by the Workshop after the repair. The value is the Workshop’s repair cost when it repaired the part, else the part’s price.</span></div>
+    <div id="live-foc" class="blk" style="gap:18px">${focList()}</div>
+    <button class="btn" data-a="focExcel">${ic('download', 'sm')}Download Excel · free of cost</button>`;
+}
+let focBusy = false;
+async function focExcel() {
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  if (focBusy) return; focBusy = true;
+  try { const rows = focRows(await allJobs(), wspRange('focMode')); await saveSheets(`SPMS-free-of-cost-${ymd(Date.now())}.xlsx`, [['Free of cost', FOC_HEAD, rows.map(focCells), { boxed: true }]]); }
+  catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
+  finally { focBusy = false; }
+}
+/* the dashboard card: the parts tagged in the period chosen on top of the dashboard */
+function focCard(jobs, r) {
+  const rows = focRows(jobs, r);
+  const row = j => { const c = focCells(j); return `<div class="row"><span class="lead ok">${ic('box', 'sm')}</span><button class="main rowbtn" data-a="sheet" data-s="job" data-id="${esc(j.id)}"><span class="t1">${tag(c[1])} <span class="mono">${esc(c[3])}</span></span><span class="t2">${esc(c[2])}${c[4] ? ' · ' + esc(c[4]) : ''}</span><span class="t3">${esc(c[0])} · ${esc(c[10])}${c[11] ? ' · ' + esc(c[11]) : ''}</span></button>${c[9] ? `<b class="t2">${esc(money(c[9]))}</b>` : ''}</div>`; };
+  return `<div class="card dcard foc-card">${cardH('Free of cost', rows.length ? `${nf(rows.length)} part${rows.length === 1 ? '' : 's'} · ${money(sum(rows, focValue))}` : '')}
+    ${rows.length ? `<div class="list">${rows.slice(0, 5).map(row).join('')}</div>` : '<p class="note" style="padding:0">No part was tagged free of cost in this period.</p>'}
+    <button class="btn sm sec" data-a="report" data-v="foc">Free of cost report</button></div>`;
 }
 function auditList() {
   if (!UI.ledger) return ledgerWait();
@@ -6604,7 +6757,7 @@ function repTrace() {
   if (UI.traceq && (!UI.traceRes || UI.traceRes.q !== normSN(UI.traceq))) setTimeout(runTrace, 0);
   return `${fld('Serial number', `<div class="searchbox">${ic('search')}<input class="inp mono" id="traceq" data-q="traceq" placeholder="e.g. CR19Z1111" value="${esc(UI.traceq || '')}" autocomplete="off" aria-describedby="trace-h"></div>`, '<span id="trace-h">Shows receipts, dispatches, installations, removals, returns, repairs and where it is now.</span>', 'traceq')}<div id="live-trace" aria-live="polite">${traceList()}</div>`;
 }
-const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, cons: repCons, cost: repCost, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
+const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, cons: repCons, cost: repCost, foc: repFoc, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
 
 /* ---------- Excel workbook ---------- */
 const cv = x => x == null ? '' : x;
@@ -6649,6 +6802,7 @@ function buildSheets(jobs, led, adj) {
   S.push(['Returns', ['Request', 'Engineer', 'Return type', 'Part number', 'Serial number', 'Qty', 'Issue description', 'Replacement recorded', 'Due', 'Sent', 'Hours to return', 'Overdue', 'Reminders', 'Courier', 'Reference', 'At Stock', 'Serial corrected from', 'Arrived with different SN (expected)', 'Missing component', 'Damage on arrival', 'Stock decision', 'Status'],
     jobs.filter(j => j.ret && j.type !== 'wsadd').map(j => [j.id, j.techName, j.ret.type, j.ret.pn, j.ret.sn || '', j.ret.qty || 1, j.ret.issue || '', isoDT(j.use && j.use.at), isoDT(retDue(j)), isoDT(j.ret.shippedAt), j.ret.shippedAt && j.use && j.use.at ? Math.round((j.ret.shippedAt - j.use.at) / HOUR * 10) / 10 : '', isLate(j) || (j.ret.shippedAt && j.ret.shippedAt > j.ret.due) ? 'Yes' : '', (j.reminders || []).length || '', j.ret.courier || '', j.ret.ref || '', isoDT(j.ret.hubAt), j.ret.snWas || '', j.ret.snExpected || '', j.ret.missing || '', j.ret.damage || '', j.ret.route || '', stLabel(j)])]);
   S.push(['Cash charge', CC_HEAD, ccRows(jobs)]);
+  S.push(['Free of cost', FOC_HEAD, focRows(jobs).map(focCells)]);   /* 10 Dec 2026 */
   const rep = []; for (const j of jobs) { if (!j.use || j.type === 'rep') continue; const units = Array.isArray(j.use.units) ? j.use.units : [{ sn: (j.dispatch && j.dispatch.sn) || '', used: j.use.replaced, removedPn: j.use.removedPn, removedSn: j.use.removedSn }];
     for (const u of units) { const n = u.bulk ? u.used : u.used ? 1 : 0; if (!n) continue; rep.push([j.id, isoDT(j.use.at), j.techName, j.customer || '', j.model || '', j.scn || '', j.machine || '', j.pn, u.bulk ? '' : u.sn || '', n, u.bulk ? j.pn : u.removedPn || '', u.bulk ? '' : u.removedSn || '', j.type === 'van' ? 'Van stock' : 'Request']); } }
   S.push(['Parts replaced', ['Request', 'Date', 'Engineer', 'Customer', 'Model', 'SCN', 'Machine', 'Installed PN', 'Installed SN', 'Qty', 'Removed PN', 'Removed SN', 'Source'], rep]);
@@ -8633,6 +8787,8 @@ const A = {
   wioMode(ds) { UI.wioMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
   wioExcel() { wioExcel(); },
   sioMode(ds) { UI.sioMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },
+  focMode(ds) { UI.focMode = ds.v; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); else render(); },   /* Free of cost (10 Dec 2026) */
+  focExcel() { focExcel(); },
   sioExcel() { sioExcel(); },
   wsPerfExcel() { wsPerfExcel(); },
   wsPartsExcel() { wsPartsExcel(); },
