@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-XJwHSpDYCe2nKlY3lfmBZD/Gp3SU2ZYYnbBX4VaYmc4=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-n/TBwRJvMxHxb+64nMWhZxxxz8HDJ/tCZWApOlIG4SE=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261210144919">
+<meta name="spms-build" content="20261214113215">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -577,33 +577,56 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .tbl tr[tabindex] { cursor: pointer; }
 .tbl tr[tabindex]:focus-visible td { background: var(--brand-soft); }
 .tbl tr.flag td { background: color-mix(in srgb, var(--bad-soft) 60%, transparent); }
-/* Tables that fit the screen (10 Dec 2026): Spare parts out and in (.spio) and Free of cost (.foc). No scrolling right:
-   long numbers and text wrap inside their column. Where the report is narrower than 880 px (a phone, a tablet, a small
-   window) each row is a block instead, with every column name (data-l) above its value. */
-.fitc { container-type: inline-size; }
-.fitc .tbl-wrap { overflow-x: visible; }
-.fitc table.tbl { font-size: 12.5px; }
-.fitc .tbl th, .fitc .tbl td { white-space: normal; overflow-wrap: anywhere; padding: 8px 6px; vertical-align: top; line-height: 1.3; }
-.fitc .tbl th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: break-word; }
-.fitc .tbl th:first-child, .fitc .tbl td:first-child { padding-left: 12px; }
-.fitc .tbl td.wrap { min-width: 0; }
-.fitc .tbl td.mono { font-size: 11px; }
+/* Reports fit the screen (14 Dec 2026, Mohamed: no going right and left to see a whole report). The Reports area
+   (#live-rep, class fitr) is a container: every table in it wraps its text inside its columns instead of scrolling right.
+   tbl() gives each cell its column name (data-l) and each table its size: t-mid (5 to 7 columns) or t-wide (8 or more).
+   Where the report is narrower than 880 px (a phone, a tablet, a small window) a wide table shows one block per row,
+   with every column name above its value; a mid table does so under 600 px; a table of up to 4 columns stays a table.
+   The rows of buttons (period and the like) wrap onto a second line instead of scrolling.
+   (10 Dec 2026: this began with Spare parts out and in (.spio) and Free of cost (.foc), class fitc.) */
+.fitr, .fitc { container-type: inline-size; }
+.rep-pick > .fld { max-width: 440px; }
+.fitr .filters { flex-wrap: wrap; overflow-x: visible; }
+.fitr .tbl-wrap { overflow-x: visible; }
+.fitr table.tbl { font-size: 12.5px; }
+.fitr .tbl th, .fitr .tbl td { white-space: normal; overflow-wrap: anywhere; padding: 8px 6px; vertical-align: top; line-height: 1.3; }
+.fitr .tbl th { font-size: 11.5px; vertical-align: bottom; overflow-wrap: break-word; min-width: 0; }
+.fitr .tbl th:first-child, .fitr .tbl td:first-child { padding-left: 12px; }
+.fitr .tbl td.r { white-space: nowrap; overflow-wrap: normal; }   /* a number keeps its digits together */
+.fitr .tbl td:not(.r):not(.mono) { min-width: 6em; }   /* a text column keeps room for a whole word or name */
+.fitr .tbl td.hubq { white-space: normal; }
+.fitr .spio .tbl td { min-width: 0; }
+.fitr .tbl td.wrap { min-width: 0; }
+.fitr .tbl td.mono { font-size: 11px; white-space: nowrap; overflow-wrap: normal; }   /* part numbers, serial numbers and references stay whole */
+.fitr .spio .tbl td.mono { white-space: normal; overflow-wrap: anywhere; }   /* Spare parts out and in keeps its set column widths (10 Dec 2026) */
 .spio table.tbl { table-layout: fixed; }
 .spio .tbl th:nth-child(1) { width: 8.5%; } .spio .tbl th:nth-child(2), .spio .tbl th:nth-child(3) { width: 9.5%; }
 .spio .tbl th:nth-child(4), .spio .tbl th:nth-child(5) { width: 8%; } .spio .tbl th:nth-child(6) { width: 9%; }
 .spio .tbl th:nth-child(7), .spio .tbl th:nth-child(8), .spio .tbl th:nth-child(10) { width: 7.5%; }
 .spio .tbl th:nth-child(9) { width: 7%; } .spio .tbl th:nth-child(11) { width: 6.5%; } .spio .tbl th:nth-child(12) { width: 11.5%; }
 @container (max-width: 879px) {
-  .fitc table.tbl, .fitc .tbl tbody { display: block; }
-  .fitc .tbl thead { display: none; }
-  .fitc .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 8px 14px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
-  .fitc .tbl tbody tr:first-child { border-top: 0; }
-  .fitc .tbl td, .fitc .tbl td:first-child { display: block; padding: 0; border: 0; font-size: 13.5px; text-align: left; }
-  .fitc .tbl td.mono { font-size: 12.5px; }
-  .fitc .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
-  .fitc .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
-  .fitc .tbl td.wrap, .fitc .tbl td[colspan] { grid-column: 1 / -1; }
-  .fitc .tbl tr[data-a]:hover td { background: none; } .fitc .tbl tr[data-a]:hover { background: var(--surface-2); }
+  .fitr .t-wide table.tbl, .fitr .t-wide .tbl tbody { display: block; }
+  .fitr .t-wide .tbl thead { display: none; }
+  .fitr .t-wide .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 8px 14px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
+  .fitr .t-wide .tbl tbody tr:first-child { border-top: 0; }
+  .fitr .t-wide .tbl td, .fitr .t-wide .tbl td:first-child { display: block; position: static; padding: 0; border: 0; font-size: 13.5px; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 0; background: none; }
+  .fitr .t-wide .tbl td.mono { font-size: 12.5px; }
+  .fitr .t-wide .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
+  .fitr .t-wide .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
+  .fitr .t-wide .tbl td.wrap, .fitr .t-wide .tbl td[colspan] { grid-column: 1 / -1; }
+  .fitr .t-wide .tbl tr[data-a]:hover td { background: none; } .fitr .t-wide .tbl tr[data-a]:hover, .fitr .t-wide .tbl tr.tot { background: var(--surface-2); }
+}
+@container (max-width: 599px) {
+  .fitr .t-mid table.tbl, .fitr .t-mid .tbl tbody { display: block; }
+  .fitr .t-mid .tbl thead { display: none; }
+  .fitr .t-mid .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 8px 14px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
+  .fitr .t-mid .tbl tbody tr:first-child { border-top: 0; }
+  .fitr .t-mid .tbl td, .fitr .t-mid .tbl td:first-child { display: block; position: static; padding: 0; border: 0; font-size: 13.5px; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 0; background: none; }
+  .fitr .t-mid .tbl td.mono { font-size: 12.5px; }
+  .fitr .t-mid .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
+  .fitr .t-mid .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
+  .fitr .t-mid .tbl td.wrap, .fitr .t-mid .tbl td[colspan] { grid-column: 1 / -1; }
+  .fitr .t-mid .tbl tr[data-a]:hover td { background: none; } .fitr .t-mid .tbl tr[data-a]:hover, .fitr .t-mid .tbl tr.tot { background: var(--surface-2); }
 }
 
 /* inventory groups, levels, report bars */
@@ -6223,7 +6246,9 @@ const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], 
 function reportsView(me) {
   if (!['TL', 'MGR'].includes(me.role) && !isWsLead(me)) return '<div class="err">Only the Team Leader, the Operations Manager or the Workshop Team Leader can see reports.</div>';
   const r = REPORTS.some(x => x[0] === UI.report) ? UI.report : 'dash';
-  return `<div class="filters" role="group" aria-label="Report">${REPORTS.map(([v, l]) => `<button class="${r === v ? 'on' : ''}" aria-pressed="${r === v}" data-a="report" data-v="${v}">${l}</button>`).join('')}</div><div id="live-rep" class="blk" style="gap:18px">${REPORT_FN[r]()}</div>`;
+  /* 14 Dec 2026 (Mohamed): the reports are a drop-down list, not a row of buttons that runs off the screen; the reports
+     area (fitr) makes every report fit the screen, with no scrolling right (head.html) */
+  return `<div class="rep-pick"><div class="fld"><label class="lbl" for="rep-sel">Report</label><select class="inp" id="rep-sel" data-rep="1">${REPORTS.map(([v, l]) => `<option value="${v}"${r === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div><div id="live-rep" class="blk fitr" style="gap:18px">${REPORT_FN[r]()}</div>`;
 }
 const bars = (title, rows, fmt, note) => {
   const max = Math.max(1, ...rows.map(r => r[1]));
@@ -6231,7 +6256,11 @@ const bars = (title, rows, fmt, note) => {
 };
 function groupSum(items, key, val) { const m = new Map(); for (const it of items) { const k = key(it) || '(not recorded)'; m.set(k, (m.get(k) || 0) + val(it)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); }
 const kpi = (k, v, cls) => `<div class="kpi ${cls || ''}"><span class="k">${k}</span><span class="v">${v}</span></div>`;
-const tbl = (cols, rows, empty) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${cols.length}" class="muted">${esc(empty || 'Nothing yet.')}</td></tr>`}</tbody></table></div>`;
+/* 14 Dec 2026: every cell gets its column name (data-l) and the table its size (t-mid: 5 to 7 columns, t-wide: 8 or more),
+   so on a narrow screen a report table can show one block per row with the column names (head.html, .fitr) */
+const tblSize = n => n >= 8 ? 't-wide' : n >= 5 ? 't-mid' : '';
+const withLabels = (cols, row) => { let i = 0; return row.replace(/<td\b([^>]*)>/g, (m, a) => { const k = i; i += Math.max(1, parseInt((/colspan="(\d+)"/.exec(a) || [])[1], 10) || 1); return /data-l=/.test(a) || /colspan=/.test(a) ? m : `<td${a} data-l="${esc(cols[k] || '')}">`; }); };
+const tbl = (cols, rows, empty) => `<div class="tbl-wrap ${tblSize(cols.length)}"><table class="tbl"><thead><tr>${cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => withLabels(cols, r)).join('') || `<tr><td colspan="${cols.length}" class="muted">${esc(empty || 'Nothing yet.')}</td></tr>`}</tbody></table></div>`;
 const hrs = ms => ms == null ? '' : (Math.round(ms / HOUR * 10) / 10) + ' h';
 
 /* ---------- dashboard: everything that happens to parts, as graphs (the Excel file has the same graphs) ---------- */
@@ -6528,11 +6557,12 @@ function repReturns() {
 function repStock() {
   const pns = [...new Set(Object.keys(PARTS).concat(LINES.map(l => l.pn)))].sort();
   const lowFirst = pns.map(pn => { const p = part(pn); const lv = HUBS.map(h => levelOf(qtyAt(h, pn), +p.min[h] || 0, +p.max[h] || 0)); return { pn, p, lv, rank: lv.includes('low') ? 0 : lv.includes('over') ? 1 : 2 }; }).sort((a, b) => a.rank - b.rank || cmpVal(a.pn, b.pn));
-  const rows = lowFirst.map(({ pn, p, lv }) => `<tr data-a="sheet" data-s="part" data-id="${esc(pn)}" tabindex="0" class="${lv.includes('low') ? 'flag' : ''}"><td class="mono">${esc(pn)}</td><td>${esc(p.name)}</td>${HUBS.map((h, i) => `<td class="r">${qtyAt(h, pn)}${+p.min[h] || +p.max[h] ? `<span class="t3 muted"> (${+p.min[h] || 0}–${+p.max[h] || 'no max'})</span>` : ''}</td><td>${lv[i] ? `<span class="lvl ${lv[i]}">${lv[i] === 'low' ? 'Low' : lv[i] === 'over' ? 'Over' : 'OK'}</span>` : ''}</td>`).join('')}<td class="r">${sum(LINES.filter(l => isVan(l.loc) && l.pn === pn), qtyOf)}</td><td class="r">${money(sum(LINES.filter(l => l.pn === pn), qtyOf) * (+p.price || 0))}</td></tr>`);
+  /* one column per hub (14 Dec 2026): the number in stock, (min–max) and the level together, so the table fits the screen */
+  const rows = lowFirst.map(({ pn, p, lv }) => `<tr data-a="sheet" data-s="part" data-id="${esc(pn)}" tabindex="0" class="${lv.includes('low') ? 'flag' : ''}"><td class="mono">${esc(pn)}</td><td>${esc(p.name)}</td>${HUBS.map((h, i) => `<td class="r hubq">${qtyAt(h, pn)}${+p.min[h] || +p.max[h] ? `<span class="t3 muted"> (${+p.min[h] || 0}–${+p.max[h] || 'no max'})</span>` : ''}${lv[i] ? ` <span class="lvl ${lv[i]}">${lv[i] === 'low' ? 'Low' : lv[i] === 'over' ? 'Over' : 'OK'}</span>` : ''}</td>`).join('')}<td class="r">${sum(LINES.filter(l => isVan(l.loc) && l.pn === pn), qtyOf)}</td><td class="r">${money(sum(LINES.filter(l => l.pn === pn), qtyOf) * (+p.price || 0))}</td></tr>`);
   const vanRows = []; for (const t of techList()) for (const x of vanLow(t.id)) vanRows.push(`<tr><td>${esc(t.name)}</td><td class="mono">${esc(x.pn)}</td><td class="r">${x.qty}</td><td class="r">${x.min}</td><td class="r">${x.max}</td></tr>`);
   const value = sum(LINES, l => qtyOf(l) * (+part(l.pn).price || 0)), low = lowStock().filter(x => x.kind === 'low').length;
   return `<div class="kpis">${kpi('Part numbers', pns.length)}${kpi('Below minimum', low, low ? 'bad' : '')}${kpi('Units at hubs', sum(LINES.filter(l => HUBS.includes(l.loc)), qtyOf))}${kpi('Stock value', Math.round(value).toLocaleString('en-GB') + '<small>OMR</small>')}</div>
-    <section class="blk"><div class="sec-h"><h2>Hub levels: in stock (min–max)</h2></div>${tbl(['Part', 'Name'].concat(...HUBS.map(h => [h, ''])).concat(['Vans', 'Value']), rows, 'No parts yet.')}</section>
+    <section class="blk"><div class="sec-h"><h2>Hub levels: in stock (min–max)</h2></div>${tbl(['Part', 'Name'].concat(HUBS).concat(['Vans', 'Value']), rows, 'No parts yet.')}</section>
     <section class="blk"><div class="sec-h"><h2>Vans below their minimum</h2></div>${tbl(['Engineer', 'Part', 'In van', 'Min', 'Max'], vanRows, 'Every van is at or above its minimum.')}</section>`;
 }
 
@@ -7030,7 +7060,6 @@ function glanceCard(jobs, r) {
   return `<div class="card dcard glance">${cardH('All hubs at a glance', 'tap a hub to see only it')}
     ${tbl(['Hub', 'Open requests', 'Overdue returns', 'Returned on time', 'Request → installed', 'Parts installed', 'Cost (OMR)', 'Below minimum'],
       rows.map(([h, x]) => `<tr data-a="dashHub" data-v="${esc(h)}" tabindex="0"><td><b>${esc(HUB_NAME[h])}</b></td>${cells(x)}</tr>`).concat([`<tr class="tot"><td>All hubs</td>${cells(tot)}</tr>`]))}
-    <p class="note narrow-only" style="padding:0">Swipe the table sideways to see every column.</p>
     ${noneNote(`Open requests, overdue returns and parts below the minimum are as of now. The other columns cover ${esc(rangeText(r))}. Cost is parts installed plus Workshop repairs.`)}</div>`;
 }
 
@@ -8984,6 +9013,7 @@ document.addEventListener('change', e => {
     if (el.dataset.dashf === 'hub') { UI.dashHub = el.value; if (UI.dashEng && el.value && engHub(UI.dashEng) !== el.value) UI.dashEng = ''; } else UI.dashEng = el.value;
     const c = $('#live-rep'); if (c && UI.tab === 'rep') { c.innerHTML = REPORT_FN[UI.report] ? REPORT_FN[UI.report]() : ''; const f = c.querySelector(`[data-dashf="${el.dataset.dashf}"]`); if (f) f.focus({ preventScroll: true }); } return;
   }
+  if (el.dataset && el.dataset.rep) { UI.report = el.value; render(); return; }   /* Reports: the report drop-down (14 Dec 2026) */
   if (el.dataset && el.dataset.sio) { UI[el.dataset.sio] = el.value; const c = $('#live-rep'); if (c && UI.tab === 'rep') c.innerHTML = REPORT_FN[UI.report](); return; }   /* Stock in & out: one hub */
   if (el.dataset && el.dataset.wsp) { UI[el.dataset.wsp] = el.value; const c = $('#live-wsp'); if (c) c.innerHTML = wspList(); return; }   /* Repaired parts: one member */
   if (el.id === 'f-wsptsfile' && el.files && el.files[0]) { readWsPtsFile(el.files[0]); el.value = ''; return; }
