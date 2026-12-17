@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-tMKz7kIfMlV6QYwIPznQm6Tx1u2knNDyHsvUI6EVK0g=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-ZKNiyxLAed8tFd5OILSs+eXLvJhMlQgncL00i2i3j3s=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261216110821">
+<meta name="spms-build" content="20261217113427">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -600,6 +600,8 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .fitr .tbl td.hubq { white-space: normal; }
 .fitr .spio .tbl td { min-width: 0; }
 .fitr .tbl td.wrap { min-width: 0; }
+/* the repair description in the Workshop reports (16 Dec 2026): room to read it; on a phone it takes the whole row */
+.fitr .tbl td.desc:not(.r):not(.mono) { min-width: 12em; }
 .fitr .tbl td.mono { font-size: 11px; white-space: nowrap; overflow-wrap: normal; }   /* part numbers, serial numbers and references stay whole */
 .fitr .spio .tbl td.mono { white-space: normal; overflow-wrap: anywhere; }   /* Spare parts out and in keeps its set column widths (10 Dec 2026) */
 .spio table.tbl { table-layout: fixed; }
@@ -614,6 +616,7 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
   .fitr .t-wide .tbl tbody tr:first-child { border-top: 0; }
   .fitr .t-wide .tbl td, .fitr .t-wide .tbl td:first-child { display: block; position: static; padding: 0; border: 0; font-size: 13.5px; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 0; background: none; }
   .fitr .t-wide .tbl td.mono { font-size: 12.5px; }
+.fitr .t-wide .tbl td.desc { grid-column: 1 / -1; }
   .fitr .t-wide .tbl td::before { content: attr(data-l); display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0; color: var(--ink-3); }
   .fitr .t-wide .tbl td:empty::after { content: '—'; font-family: var(--font-body); color: var(--ink-3); }
   .fitr .t-wide .tbl td.wrap, .fitr .t-wide .tbl td[colspan] { grid-column: 1 / -1; }
@@ -1166,6 +1169,9 @@ const DELIVERY_CUST = [['driver', 'By driver'], ['collect', 'Customer collects']
 const isCustPart = j => !!j && j.type === 'wsadd' && j.dest === 'customer';
 /* how an engineer sends a part back: he brings it himself, a driver takes it, or a courier (with the receipt photo) */
 const RETURN_BY = [['self', 'Self return'], ['driver', 'By driver'], ['courier', 'By courier']];
+/* Courier & driver (16 Dec 2026): Driver & courier the other way. An engineer at a hub outside Muscat gives the part to the
+   courier and adds the photo of the courier receipt; the driver collects it from the courier and brings it to Stock. */
+const RETURN_BY_CD = RETURN_BY.concat([['courdrv', 'Courier & driver']]);
 /* every driver task (deliveries and returns) goes to Faisal, so nobody types a driver name (11 Nov 2026) */
 const DRIVER_NAME = 'Faisal';
 const COURIER_COS = ['Nool', 'GTC', 'Other'];   /* Other: the user types the company name */
@@ -1202,6 +1208,8 @@ const ST = {
   DRV_RET_GO: { label: 'Faulty part on the way to Stock', tone: 'info', who: 'DRIVER', next: 'Deliver it to Stock' },
   RECEIVED: { label: 'With engineer', tone: 'info', who: 'TECH', next: 'Record replacement' },
   RETURN: { label: 'Return due', tone: 'warn', who: 'TECH', next: 'Send the part back' },
+  /* Courier & driver (16 Dec 2026): the return is with the courier; the driver collects it and brings it to Stock */
+  COUR_DRV: { label: 'Return with the courier · driver to collect', tone: 'info', who: 'DRIVER', next: 'Collect it from the courier' },
   RETURNING: { label: 'Return on the way to Stock', tone: 'info', who: 'STOCK', next: 'Confirm return received' },
   ATHUB: { label: 'Returned · at Stock', tone: 'warn', who: 'STOCK', next: 'Send to repair, scrap or restock' },
   WORKSHOP: { label: 'Sent to Workshop', tone: 'info', who: 'WS', next: 'Accept the part' },
@@ -1224,6 +1232,7 @@ const REP_ST = {
 };
 /* parts an engineer sends back to the Main Hub in one go (type 'ret') */
 const RET_ST = {
+  COUR_DRV: { label: 'With the courier · driver to collect', next: 'Collect them from the courier' },
   RETURNING: { label: 'On the way to the Main Hub', next: 'Confirm the parts arrived' },
   CLOSED: { label: 'Back at the Main Hub', next: '' }
 };
@@ -1246,6 +1255,8 @@ const COLLECT_ST = {
   xfer: { REPL_CONF: { label: 'Ready to collect at the Muscat Main Hub', next: 'Collect the parts, then confirm they are at your hub' } }
 };
 const DONE_STATES = ['CLOSED', 'REJECTED', 'CANCELLED'];
+/* a return on its way back: with the courier for the driver to collect (Courier & driver), or on the way to Stock */
+const RET_GOING = ['COUR_DRV', 'RETURNING'];
 const isOpenStatus = s => !DONE_STATES.includes(s);
 const typeSt = j => (isCollect(j) && (COLLECT_ST[stType(j)] || COLLECT_ST.req)[j.status]) || (TYPE_ST[stType(j)] || {})[j.status];
 const stLabel = j => (typeSt(j) || ST[j.status] || ST.CLOSED).label;
@@ -2363,6 +2374,8 @@ const jobHub = j => HUBS.includes(j.hub) ? j.hub : accHub(ACC(j.techId)) || HUBS
    (The security rules carry the same list.) */
 const MAIN_HUB = 'MMH', OUT_HUBS = ['MH', 'SOH', 'SUR', 'IBR', 'NZW', 'SLH', 'SUW', 'SNW'];
 const isOutHub = h => OUT_HUBS.includes(h);
+/* Courier & driver returns (16 Dec 2026): only an engineer at a hub outside Muscat (his own hub) */
+const courDrvOk = () => isOutHub(myHub());
 /* Stock sends parts to the vans of Muscat engineers only; engineers at the regional hubs use their hub's shelf */
 const vanTechs = () => techList().filter(t => (engHub(t.id) || MAIN_HUB) === MAIN_HUB);
 /* Only Muscat engineers have a van. An engineer at a regional hub uses his hub's shelf instead ("My hub"): he asks Stock
@@ -2377,7 +2390,7 @@ const fromHub = j => !!j && j.flow === 'hub';
 const canReplace = j => !!(j && j.ret && j.ret.arrived && j.ret.type === 'defective' && !fromHub(j));
 /* the hub whose people handle the step: for an outside hub, sending the part and receiving the faulty one are done at
    the Muscat Main Hub */
-const stepHub = j => j.type === 'req' && isOutHub(j.hub) && ['STOCK', 'RETURNING', 'ATHUB', 'WORKSHOP', 'REPAIRING', 'REPAIRED'].includes(j.status) ? MAIN_HUB : jobHub(j);
+const stepHub = j => j.type === 'req' && isOutHub(j.hub) && ['STOCK', 'COUR_DRV', 'RETURNING', 'ATHUB', 'WORKSHOP', 'REPAIRING', 'REPAIRED'].includes(j.status) ? MAIN_HUB : jobHub(j);
 const hubCountry = h => (HUB_INFO.find(x => x.code === h) || {}).country || '';
 const accCountry = a => !a ? '' : a.country || hubCountry(accHub(a)) || guessCountry(a.title);
 /* who handles a hub's requests in a role: the people at that hub; if nobody there, the people in the same country;
@@ -2738,10 +2751,14 @@ function deliveryOf(d, who, dc) {
   return { delivery: v, driver: name, courier: name ? 'Collected by ' + name : 'Collected by the engineer' };
 }
 /* the engineer says how a return goes (required): he brings it himself, by driver (name optional), or by courier with
-   the receipt photo */
+   the receipt photo. An engineer at a hub outside Muscat can also choose Courier & driver (16 Dec 2026): the courier
+   receipt photo as for By courier, then the driver collects it from the courier and brings it to Stock. */
 const RETURN_MSG = 'Choose how the part goes back: self return, by driver, or by courier.';
-function returnVia(d, who) {
-  const v = d && d.rvia; if (!['self', 'driver', 'courier'].includes(v)) throw E(RETURN_MSG);
+const RETURN_MSG_CD = 'Choose how the part goes back: self return, by driver, by courier, or courier & driver.';
+function returnVia(d, who, cd) {
+  if (cd === undefined) cd = courDrvOk();
+  const v = d && d.rvia; if (!['self', 'driver', 'courier'].concat(cd ? ['courdrv'] : []).includes(v)) throw E(cd ? RETURN_MSG_CD : RETURN_MSG);
+  if (v === 'courdrv') { const c = courierOf(d); return { via: v, driver: DRIVER_NAME, company: c.company, receipt: c.receipt, courier: `Courier & driver · ${c.company} · ${DRIVER_NAME}` }; }
   if (v === 'courier') { const c = courierOf(d); return { via: v, driver: '', company: c.company, receipt: c.receipt, courier: 'By courier · ' + c.company }; }
   if (v === 'driver') return { via: v, driver: DRIVER_NAME, courier: 'By driver · ' + DRIVER_NAME };
   const name = oneLine(who);   /* self return: the engineer's own name */
@@ -2784,6 +2801,14 @@ async function driverCourier(id, d) {
   return jobStep(id, 'DRV_COUR', 'DRIVER', async (j, me) => {
     const receipt = rcptOf(d), dp = j.dispatch || {}, then = dp.then || (j.type === 'hubrep' ? 'REPL_CONF' : 'DISPATCHED');
     return saveJob(nextDoc(j, me, then, 'Handed to the courier', `${dp.company || 'Courier'} · receipt photo added`, { dispatch: Object.assign({}, dp, { receipt, handedBy: me.name, handedAt: Date.now() }) }));
+  });
+}
+/* Courier & driver (16 Dec 2026): Faisal collects the return from the courier; then it is on the way to Stock, as if the
+   engineer had sent it by driver. For a return of a request (ret) and for parts sent back to the Main Hub (back). */
+async function driverCollect(id) {
+  return jobStep(id, 'COUR_DRV', 'DRIVER', async (j, me) => {
+    const k = j.type === 'ret' ? 'back' : 'ret', x = j[k] || {}, now = Date.now();
+    return saveJob(nextDoc(j, me, 'RETURNING', 'Collected from the courier', `${x.company || 'Courier'} · on the way to Stock`, { [k]: Object.assign({}, x, { collectedBy: me.name, collectedAt: now }) }));
   });
 }
 async function techReceive(id) {
@@ -3063,7 +3088,7 @@ async function techShip(id, d) {
     }
     const ref = (d.ref || '').trim() || 'RTN-' + id.slice(-6), via = returnVia(d, me.name), courier = via.courier;
     const logs = j.ret.type === 'defective' && j.ret.arrived ? logsLink(d.logs) : '';
-    const doc = await saveJob(nextDoc(j, me, 'RETURNING', 'Return sent to Stock', `${what} · ${courier} · ${ref}${logs ? ' · logs link added' : ''}${dn ? ' · Delivery Note photo added' : ''}${issue ? ' · Issue: ' + issue : ''}`, { ret: Object.assign({}, j.ret, { shippedAt: now, ref }, via, logs ? { logs } : {}, issue ? { issue } : {}, dn ? { dn, dnAt: now, dnBy: me.name } : {}) }));
+    const doc = await saveJob(nextDoc(j, me, via.via === 'courdrv' ? 'COUR_DRV' : 'RETURNING', 'Return sent to Stock', `${what} · ${courier} · ${ref}${logs ? ' · logs link added' : ''}${dn ? ' · Delivery Note photo added' : ''}${issue ? ' · Issue: ' + issue : ''}`, { ret: Object.assign({}, j.ret, { shippedAt: now, ref }, via, logs ? { logs } : {}, issue ? { issue } : {}, dn ? { dn, dnAt: now, dnBy: me.name } : {}) }));
     log({ t: 'Return sent', pn: j.ret.pn, sn: j.ret.sn, qty: j.ret.qty || 1, from: me.name, to: 'Stock', ref: j.id, note: `${courier} · ${ref}` });
     return doc;
   });
@@ -3196,7 +3221,7 @@ function wsAddCheck(d) {
   const from = dest === 'customer' ? customer : String(d.from || '').trim(); if (!from) throw E('Write where the part came from, e.g. the scrapped machine.');
   if (sn) {
     const inStock = LINES.find(l => normSN(l.sn) === sn); if (inStock) throw E(`Serial number ${sn} is in stock at ${locName(inStock.loc)}.`);
-    const open = JOBS.find(j => isOpenStatus(j.status) && j.ret && normSN(j.ret.sn) === sn && ['WORKSHOP', 'REPAIRING', 'REPAIRED', 'ATHUB', 'RETURNING', 'TL'].includes(j.status));
+    const open = JOBS.find(j => isOpenStatus(j.status) && j.ret && normSN(j.ret.sn) === sn && ['WORKSHOP', 'REPAIRING', 'REPAIRED', 'ATHUB', 'RETURNING', 'COUR_DRV', 'TL'].includes(j.status));
     if (open) throw E(`Serial number ${sn} is already on ${open.id} (${stLabel(open)}).`);
   }
   return { dest, pn, name, sn, qty, from, customer, ref, note: String(d.note || '').trim() };
@@ -3708,7 +3733,7 @@ async function techSendBack(d) {
   const now = Date.now(), id = newId('RET'), n = sum(taken, t => t.qty), ref = (d.ref || '').trim(), note = (d.note || '').trim();
   const job = { id, type: 'ret', pn: taken[0].pn, desc: 'Return to ' + (HUB_NAME[to] || to), qty: n, qtyApproved: n, techId: me.id, techName: me.name, hub: to, from: src,
     items: taken.map(t => ({ pn: t.pn, name: t.name || '', sn: t.sn || '', qty: t.qty, cond: t.cond || 'New', bin: t.bin || '', price: +t.price || 0 })), back: Object.assign({ ref, note, at: now }, via),
-    status: 'RETURNING', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
+    status: via.via === 'courdrv' ? 'COUR_DRV' : 'RETURNING', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
     history: [{ at: now, by: me.name, byId: me.id, role: ROLE.TECH, action: 'Sent back to the Main Hub', note: `${n} part${n === 1 ? '' : 's'} from ${locName(src)} to ${HUB_NAME[to] || to} · ${via.courier}${ref ? ' · ' + ref : ''}${note ? ' · ' + note : ''}` }] };
   try { await saveJob(job); } catch (e) { await putBack(taken); throw e; }
   for (const t of taken) log({ t: 'Sent back to the Main Hub', pn: t.pn, sn: t.sn, qty: t.qty, from: src, to, ref: id, note });
@@ -3739,7 +3764,7 @@ async function stockTakeBack(id, d) {
 }
 /* the engineer changes his mind before Stock confirms: the parts go back to his van or hub */
 async function techCancelBack(id) {
-  return jobStep(id, 'RETURNING', 'TECH', async (j, me) => {
+  return jobStep(id, ['COUR_DRV', 'RETURNING'], 'TECH', async (j, me) => {
     if (j.type !== 'ret') throw E('This is not a return to the Main Hub.');
     for (const t of j.items || []) await putLine(j.from, t.pn, { sn: t.sn, qty: t.qty, cond: t.cond, bin: t.bin, name: t.name, source: 'Return cancelled' });
     const doc = await saveJob(nextDoc(j, me, 'CANCELLED', 'Return cancelled', `Parts back in ${locName(j.from)}`));
@@ -4120,12 +4145,12 @@ function steps(j) {
   if (j.type === 'rep') return [['Restock raised', true], ['Approved', ['STOCK', 'DISPATCHED'].includes(j.status) || !!j.dispatch], ['Sent to the van', !!j.dispatch]].concat(dc, [['Received into the van', j.status === 'CLOSED' && !!j.receivedAt]]);
   if (j.type === 'hubrep' && j.xfer) return [['Sent by the Muscat Main Hub', true], ['Arrived at ' + (HUB_NAME[j.to] || j.to), j.status === 'CLOSED']];
   if (j.type === 'hubrep') return [['Refill raised', true], ['Sent by the Muscat Main Hub', !!j.dispatch]].concat(dc, [['Arrived at ' + (HUB_NAME[j.to] || j.to), j.status === 'CLOSED']]);
-  if (j.type === 'ret') return [['Sent back by the engineer', true], ['Received at ' + (HUB_NAME[j.hub] || j.hub), j.status === 'CLOSED']];
+  if (j.type === 'ret') return [['Sent back by the engineer', true]].concat(j.back && j.back.via === 'courdrv' ? [['Collected from the courier', !!j.back.collectedAt]] : [], [['Received at ' + (HUB_NAME[j.hub] || j.hub), j.status === 'CLOSED']]);   /* Courier & driver (16 Dec 2026) */
   if (isSvc(j)) return [['Chargeable case sent', true], ['Team Leader approved', !!j.tl && !j.tl.rejected], ['Received by the Service Coordinator', j.status === 'CLOSED' && !!j.sc]];
   if (isCustPart(j)) return [['Added by the Workshop', true]].concat(w.inAt && !j.tl ? [] : [['Workshop Team Leader approved', !!j.tl && !j.tl.rejected], ['Workshop accepted', !!w.inAt]], [['Workshop repair done', !!w.doneAt], ['Sent to the customer', j.status === 'CLOSED' && !!j.toCust]]);   /* added before 29 Nov 2026: no approval */
   if (j.type === 'wsadd') return [['Added by the Workshop', true], [j.tl && !j.tl.wsl ? 'Team Leader approved' : 'Workshop Team Leader approved', !!j.tl && !j.tl.rejected], ['Workshop accepted', !!w.inAt], ['Repaired', w.outcome === 'Repaired'], ['Closed', j.status === 'CLOSED']];
   const tail = r.noReturn ? [['No return · left with the customer', true], ['Closed', j.status === 'CLOSED']]   /* cash charge: the part stayed on site (17 Nov 2026) */
-    : [['Return sent', !!r.shippedAt], ['Return received at Stock', !!r.hubAt], ['Workshop accepted', !!w.inAt], ['Repaired', w.outcome === 'Repaired'], ['Closed', j.status === 'CLOSED']];
+    : [['Return sent', !!r.shippedAt]].concat(r.via === 'courdrv' ? [['Collected from the courier', !!r.collectedAt]] : [], [['Return received at Stock', !!r.hubAt], ['Workshop accepted', !!w.inAt], ['Repaired', w.outcome === 'Repaired'], ['Closed', j.status === 'CLOSED']]);
   if (j.type === 'van') return (j.van ? [['Asked to use from van', true], ['Team Leader approved', !!j.use || (!!j.tl && !j.tl.rejected && !j.tl.withdrawn)], ['Used from van stock', !!j.use]] : [['Used from van stock', true]]).concat(tail);   /* older records: used without approval */
   if (fromHub(j)) return [['Requested', true], ['Team Leader approved', !!j.tl && !j.tl.rejected && !j.tl.withdrawn], ['Taken from ' + (HUB_NAME[j.hub] || j.hub), !!j.dispatch], ['Replacement recorded', !!j.use]].concat(tail);
   const tm = j.tmAsk ? [['Technical Manager approved', !!(j.tm && j.tm.ok)]] : [];
@@ -4163,7 +4188,7 @@ function jobMeta(j, me) {
   return `${me.role !== 'TECH' ? esc(j.techName) + ' · ' : ''}<span class="mono">${esc(j.scn)}</span> · ${esc(j.machine)}${j.customer ? ' · ' + esc(j.customer) : ''}`;
 }
 /* one icon per step, so a list can be read at a glance */
-const ST_IC = { SC_CONF: 'wallet', TL: 'check', STOCK: 'box', VAN_OK: 'van', DISPATCHED: 'truck', DRV_COUR: 'truck', RECEIVED: 'wrench', RETURN: 'ret', RETURNING: 'truck', ATHUB: 'hub', WORKSHOP: 'wrench', REPAIRING: 'gear', REPAIRED: 'check', TO_CUST: 'truck', CLOSED: 'check', REJECTED: 'ban', CANCELLED: 'ban' };
+const ST_IC = { SC_CONF: 'wallet', TL: 'check', STOCK: 'box', VAN_OK: 'van', DISPATCHED: 'truck', DRV_COUR: 'truck', COUR_DRV: 'truck', RECEIVED: 'wrench', RETURN: 'ret', RETURNING: 'truck', ATHUB: 'hub', WORKSHOP: 'wrench', REPAIRING: 'gear', REPAIRED: 'check', TO_CUST: 'truck', CLOSED: 'check', REJECTED: 'ban', CANCELLED: 'ban' };
 function jobRow(j, me) {
   const mine = myTurn(j, me), late = isLate(j);
   const tone = late ? 'bad' : !isOpenStatus(j.status) ? (j.status === 'CLOSED' ? 'ok' : j.status === 'REJECTED' ? 'bad' : '') : (ST[j.status] || {}).tone || '';
@@ -4548,7 +4573,7 @@ function chime(force) {
   try { const t = AC.currentTime; [[880, 0], [1318.5, .17]].forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.22, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .4); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + .45); }); } catch (e) { /* no sound */ }
 }
 let headsT;
-const HEAD_TITLE = { TL: 'New part request', STOCK: 'Approved · ready to send', DISPATCHED: 'Part on the way to you', RECEIVED: 'Record the replacement', RETURN: 'Return due', RETURNING: 'Return on the way', ATHUB: 'Return to route', WORKSHOP: 'Part sent for repair', REPAIRING: 'Repair to finish', REPAIRED: 'Repaired part coming back' };
+const HEAD_TITLE = { TL: 'New part request', STOCK: 'Approved · ready to send', DISPATCHED: 'Part on the way to you', RECEIVED: 'Record the replacement', RETURN: 'Return due', COUR_DRV: 'Return to collect from the courier', RETURNING: 'Return on the way', ATHUB: 'Return to route', WORKSHOP: 'Part sent for repair', REPAIRING: 'Repair to finish', REPAIRED: 'Repaired part coming back' };
 function headTitle(j) { if (isSvc(j)) return { TL: 'Chargeable case to approve', SC_CONF: 'Chargeable case to confirm', REJECTED: 'Chargeable case rejected' }[j.status] || stLabel(j); if (j.type === 'wsadd') return { TL: 'Workshop part to approve', WORKSHOP: 'Workshop part approved · ready to repair', REJECTED: 'Workshop part rejected', TO_CUST: 'Customer part to send' }[j.status] || HEAD_TITLE[j.status] || stLabel(j); if (j.type === 'ret') return j.status === 'RETURNING' ? 'Parts coming back to the Main Hub' : stLabel(j); if (j.type === 'rep') return { TL: 'Van restock to approve', STOCK: 'Van restock to send', DISPATCHED: 'Restock on the way to your van' }[j.status] || 'Van restock'; return HEAD_TITLE[j.status] || stNext(j) || 'Update'; }
 function headsUp(items) {
   if (!items.length) return;
@@ -4621,10 +4646,12 @@ function deliveryField(d, who, dc) {
 const companyFields = d => fld('Courier company *', segBtns(d, 'cco', COURIER_COS.map(c => [c, c])), d.cco ? '' : 'Required.') + (d.cco === 'Other' ? inp(d, 'ccoName', 'Courier company name *', 'Type the company name') : '');
 const rcptField = d => photoField(d, 'rcpt', 'Photo of the courier receipt', true, { max: RCPT_MAX, need: 'A photo of the courier receipt is required.', ok: 'Stock and the Team Leader can see it.' });
 function courierFields(d) { return companyFields(d) + rcptField(d); }
-/* the engineer chooses how a return goes back (required): self return, by driver, or by courier */
+/* the engineer chooses how a return goes back (required): self return, by driver, or by courier; at a hub outside Muscat
+   also Courier & driver (16 Dec 2026): the courier takes it, then the driver collects it from the courier for Stock */
 function returnField(d) {
-  const me = ME(), hint = d.rvia === 'self' ? `You bring it to Stock yourself (recorded as ${me ? esc(me.name) : 'you'}).` : d.rvia === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to Stock.` : d.rvia === 'courier' ? 'A courier takes it to Stock.' : 'Required: self return, by driver, or by courier.';
-  return fld('How does it go back? *', segBtns(d, 'rvia', RETURN_BY), hint) + (d.rvia === 'courier' ? courierFields(d) : '');
+  const me = ME(), cd = courDrvOk(), hint = d.rvia === 'self' ? `You bring it to Stock yourself (recorded as ${me ? esc(me.name) : 'you'}).` : d.rvia === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to Stock.` : d.rvia === 'courier' ? 'A courier takes it to Stock.'
+    : d.rvia === 'courdrv' && cd ? `A courier takes it to Muscat. Driver: ${DRIVER_NAME}. He collects it from the courier and brings it to Stock.` : cd ? 'Required: self return, by driver, by courier, or courier & driver.' : 'Required: self return, by driver, or by courier.';
+  return fld('How does it go back? *', segBtns(d, 'rvia', cd ? RETURN_BY_CD : RETURN_BY), hint) + (d.rvia === 'courier' || (d.rvia === 'courdrv' && cd) ? courierFields(d) : '');
 }
 /* hub picker: buttons for up to 3 hubs, a list beyond that */
 function hubSeg(d, k, except) {
@@ -4670,7 +4697,7 @@ SH.job = (d, p) => {
       j.use && j.use.units && j.use.units.some(u => u.removedSn) && ['Removed from machine', j.use.units.filter(u => u.removedSn).map(u => `${esc(u.removedPn)} <span class="mono">SN ${esc(u.removedSn)}</span>`).join('<br>')],
       j.toCust && ['Sent to the customer', `${esc(j.toCust.courier || '')} · ${esc(j.toCust.by || '')}, ${fmtDT(j.toCust.at)}${j.toCust.note ? ' · ' + esc(j.toCust.note) : ''}`],
       j.type === 'wsadd' && [isCustPart(j) ? 'Customer part' : 'Workshop part', `${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : '× ' + (r.qty || 1)} · ${isCustPart(j) ? 'customer' : 'from'} ${esc((j.src || {}).from || '')}${(j.src || {}).note ? ' · ' + esc(j.src.note) : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}`],
-      r.type && j.type !== 'wsadd' && ['Return', `${r.type === 'defective' ? 'Defective' : 'Unused'} ${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : '× ' + (r.qty || 1)}${r.snWas ? ` (corrected from ${esc(r.snWas)})` : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}${r.pnExpected || r.snExpected ? ` (expected ${esc([r.pnExpected, r.snExpected ? 'SN ' + r.snExpected : ''].filter(Boolean).join(' '))}${r.diffWhy ? ': ' + esc(r.diffWhy) : ''})` : ''}${j.status === 'RETURN' ? ' · ' + esc(dueText(retDue(j))) : ''}${r.shippedAt && viaTxt(r) ? ' · sent ' + esc(viaTxt(r)) : ''}${r.missing ? `<br><b class="bad-t">Missing: ${esc(r.missing)}</b>` : ''}${r.damage ? `<br><b class="bad-t">Damaged: ${esc(r.damage)}</b>` : ''}`],
+      r.type && j.type !== 'wsadd' && ['Return', `${r.type === 'defective' ? 'Defective' : 'Unused'} ${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : '× ' + (r.qty || 1)}${r.snWas ? ` (corrected from ${esc(r.snWas)})` : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}${r.pnExpected || r.snExpected ? ` (expected ${esc([r.pnExpected, r.snExpected ? 'SN ' + r.snExpected : ''].filter(Boolean).join(' '))}${r.diffWhy ? ': ' + esc(r.diffWhy) : ''})` : ''}${j.status === 'RETURN' ? ' · ' + esc(dueText(retDue(j))) : ''}${r.shippedAt && viaTxt(r) ? ' · sent ' + esc(viaTxt(r)) : ''}${r.collectedAt ? ` · collected from the courier by ${esc(r.collectedBy || DRIVER_NAME)}, ${fmtDT(r.collectedAt)}` : ''}${r.missing ? `<br><b class="bad-t">Missing: ${esc(r.missing)}</b>` : ''}${r.damage ? `<br><b class="bad-t">Damaged: ${esc(r.damage)}</b>` : ''}`],
       r.noReturn && ['No return', `Left with the customer (cash charge)${r.dnBy ? ' · ' + esc(r.dnBy) : ''}${r.dnAt ? ', ' + fmtDT(r.dnAt) : ''}`],
       r.issue && ['Issue', esc(r.issue)],
       r.logs && ['Logs', safeLink(r.logs) ? `<a href="${esc(safeLink(r.logs))}" target="_blank" rel="noopener noreferrer">Open the logs</a> <span class="t3">${esc(r.logs.length > 60 ? r.logs.slice(0, 57) + '…' : r.logs)}</span>` : esc(r.logs)],
@@ -4922,6 +4949,10 @@ function actionForm(j, me, d) {
       const dp = j.dispatch || {}, items = dp.items || [], to = j.type === 'rep' ? `${j.techName}’s van` : j.type === 'hubrep' ? HUB_NAME[j.to] || j.to : j.techName;
       return { form: box(`<p style="margin:0">Take <b class="mono">${esc(j.pn)} ${esc(items.map(itemTxt).join(', ') || dp.sn || '')}</b> from Stock${dp.from ? ' (' + esc(dp.from) + ')' : ''} to the courier <b>${esc(dp.company || '')}</b>. It goes to ${esc(to)}${dp.ref ? ' · <span class="mono">' + esc(dp.ref) + '</span>' : ''}.</p>${rcptField(d)}`),
         op: { label: 'Handed to the courier', check: () => { rcptOf(d); return null; }, run: () => driverCourier(j.id, d), ok: 'Saved. The part is on the way.' } };
+    }
+    case 'COUR_DRV': {   /* Courier & driver (16 Dec 2026): Faisal collects the return from the courier and brings it to Stock */
+      return { form: box(`<p style="margin:0">Collect the ${r.type === 'defective' ? 'defective' : 'unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> from the courier <b>${esc(r.company || '')}</b>${r.ref ? ' · <span class="mono">' + esc(r.ref) + '</span>' : ''}. It comes from ${esc(j.techName)} (${esc(HUB_NAME[jobHub(j)] || jobHub(j))}). Then take it to Stock at the Muscat Main Hub.</p>${photoStrip(r.receipt, 'Courier receipt')}`),
+        op: { label: 'Collected from the courier', run: () => driverCollect(j.id), ok: 'Saved. Stock confirms when it arrives.' } };
     }
     case 'DISPATCHED': {
       const items = (j.dispatch && j.dispatch.items) || [];
@@ -5341,14 +5372,18 @@ SH.sendback = d => {
 };
 /* a return to the Main Hub: Stock ticks what arrived; the engineer can cancel it until then */
 function retSheet(j, d) {
-  const me = ME(), turn = myTurn(j, me), items = j.items || [], b = j.back || {}, open = j.status === 'RETURNING', n = jobQty(j);
+  const me = ME(), turn = myTurn(j, me), items = j.items || [], b = j.back || {}, open = j.status === 'RETURNING', cour = j.status === 'COUR_DRV', n = jobQty(j);
   /* the Team Leader undoes the last step (15 Nov 2026) */
   if (d.alt === 'undo' || d.alt === 'back') { const a = undoForm(j, d, d.alt === 'back'); return { title: a.title, sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body: a.form + histFold(j, false), op: a.op }; }
   const fact = (k, v) => v ? `<div class="fact"><span>${k}</span><b>${v}</b></div>` : '';
   let body = `<div class="card"><div class="chips"><b class="num">${n} part${n === 1 ? '' : 's'}</b>${stChip(j)}${kindPills(j)}</div><div class="jh-t">${esc(j.desc || 'Return to the Main Hub')}</div>
-    <div class="facts">${fact('Engineer', esc(j.techName))}${fact('From', esc(locName(j.from)))}${fact('To', esc(HUB_NAME[j.hub] || j.hub))}${fact('Sent', fmtDT(j.createdAt))}${fact('How', esc(viaTxt(b)))}${fact('Reference', b.ref ? `<span class="mono">${esc(b.ref)}</span>` : '')}${fact('Note', esc(b.note || ''))}</div>${photoStrip(b.receipt, 'Courier receipt')}</div>`;
+    <div class="facts">${fact('Engineer', esc(j.techName))}${fact('From', esc(locName(j.from)))}${fact('To', esc(HUB_NAME[j.hub] || j.hub))}${fact('Sent', fmtDT(j.createdAt))}${fact('How', esc(viaTxt(b)))}${fact('Collected from the courier', b.collectedAt ? `${esc(b.collectedBy || DRIVER_NAME)}, ${fmtDT(b.collectedAt)}` : '')}${fact('Reference', b.ref ? `<span class="mono">${esc(b.ref)}</span>` : '')}${fact('Note', esc(b.note || ''))}</div>${photoStrip(b.receipt, 'Courier receipt')}</div>`;
   let op = null;
-  if (turn && open) {
+  if (turn && cour) {   /* Courier & driver (16 Dec 2026): the driver collects the parts from the courier */
+    body += `<section class="blk"><div class="sec-h"><h2>Parts</h2></div><div class="list">${items.map(t => `<div class="row"><span class="lead info">${ic('box', 'sm')}</span><div class="main"><div class="t1">${tag(t.pn)} ${t.sn ? `<span class="mono">SN ${esc(t.sn)}</span>` : `× ${t.qty}`}</div><div class="t3">${esc(t.name || partName(t.pn) || '')}</div></div></div>`).join('')}</div></section>`
+      + box(`<p style="margin:0">Collect ${n} part${n === 1 ? '' : 's'} from the courier <b>${esc(b.company || '')}</b>${b.ref ? ' · <span class="mono">' + esc(b.ref) + '</span>' : ''}, then take ${n === 1 ? 'it' : 'them'} to Stock at ${esc(HUB_NAME[j.hub] || j.hub)}.</p>`);
+    op = { label: 'Collected from the courier', run: () => driverCollect(j.id), ok: 'Saved. Stock confirms when they arrive.' };
+  } else if (turn && open) {
     d._all = items.map((x, i) => String(i)); if (!d.items) d.items = d._all.slice();
     const got = items.filter((x, i) => d.items.includes(String(i))), miss = items.length - got.length, nGot = sum(got, t => t.qty);
     body += box(`<p style="margin:0">Tick each part that arrived. Anything not ticked goes back to ${esc(locName(j.from))}.</p><button class="btn sm sec" data-a="allItems">${d.items.length === items.length ? 'Untick all' : 'Tick all'}</button><div class="opts">${items.map((t, i) => backOpt(d.items.includes(String(i)), String(i), t.pn, t.sn, t.qty, t.name, t.cond)).join('')}</div>`)
@@ -5357,11 +5392,11 @@ function retSheet(j, d) {
   } else {
     body += `<section class="blk"><div class="sec-h"><h2>Parts</h2></div><div class="list">${items.map(t => `<div class="row"><span class="lead info">${ic('box', 'sm')}</span><div class="main"><div class="t1">${tag(t.pn)} ${t.sn ? `<span class="mono">SN ${esc(t.sn)}</span>` : `× ${t.qty}`}</div><div class="t3">${esc(t.name || partName(t.pn) || '')}${t.cond && t.cond !== 'New' ? ' · ' + esc(t.cond) : ''}</div></div></div>`).join('')}</div></section>`;
     if ((b.missing || []).length) body += `<div class="alert warn wrap"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>Not received at the Main Hub</b><span class="s">${esc(b.missing.join(', '))} · back in ${esc(locName(j.from))}</span></div></div>`;
-    if (open && me && me.role === 'TECH' && j.techId === me.id) op = { label: 'Cancel this return', danger: true, yes: 'Yes, cancel', check: () => `Cancel this return? The parts go back to ${locName(j.from)}.`, run: () => techCancelBack(j.id), ok: `Cancelled · the parts are back in ${locName(j.from)}` };
+    if ((open || cour) && me && me.role === 'TECH' && j.techId === me.id) op = { label: 'Cancel this return', danger: true, yes: 'Yes, cancel', check: () => `Cancel this return? The parts go back to ${locName(j.from)}.`, run: () => techCancelBack(j.id), ok: `Cancelled · the parts are back in ${locName(j.from)}` };
   }
   { const ra = revertAlts(j, me); if (ra.length) body += `<div class="alts">${ra.map(([v, l]) => `<button class="btn sm sec" data-a="alt" data-v="${v}">${esc(l)}</button>`).join('')}</div>`; }
   body += histFold(j, turn);
-  return { title: turn && open ? stNext(j) : 'Return to the Main Hub', sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body, op };
+  return { title: turn && (open || cour) ? stNext(j) : 'Return to the Main Hub', sub: `${esc(j.techName)} · <span class="mono">${esc(j.id)}</span>`, body, op };
 }
 
 /* ---------- chargeable case with no part (22 Nov 2026), e.g. a SW reload ---------- */
@@ -6286,7 +6321,7 @@ function dashData(jobs, led, r) {
   const units = e => Math.abs(+e.qty || 0) || 1;
   const count = (rows, k) => sum(rows, e => evIn(e, k) * units(e));
   const recent = led.filter(e => inP(e.at));
-  const outRet = jobs.filter(j => ['RETURN', 'RETURNING'].includes(j.status) && j.ret);
+  const outRet = jobs.filter(j => ['RETURN'].concat(RET_GOING).includes(j.status) && j.ret);
   const lateRet = outRet.filter(isLate);
   const auto = jobs.filter(j => j.type === 'rep' && j.auto && inP(j.createdAt));
   const kpis = [
@@ -6343,7 +6378,7 @@ function dashBuckets(r) {
 const bucketLabel = b => b.kind === 'day' ? shortDay(b.s) : b.kind === 'month' ? new Date(b.s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : `${shortDay(b.s)} – ${shortDay(addDays(b.e, -1))}`;
 const bucketTick = b => b.kind === 'month' ? new Date(b.s).toLocaleDateString('en-GB', { month: 'short' }) : shortDay(b.s);
 const STEP_WORD = { day: 'by day', days: 'every 3 days', week: 'by week', month: 'by month' }, STEP_COL = { day: 'Day', days: 'Days', week: 'Week', month: 'Month' };
-const DASH_PHASES = [['Waiting for your approval', ['TL']], ['Approved · Stock to send', ['STOCK', 'REPL', 'REPL_GO', 'DRV_PICK', 'DRV_GO', 'DRV_COUR']], ['With the engineer', ['DISPATCHED', 'RECEIVED', 'USE_OK', 'REPL_CONF']], ['Return on its way back', ['RETURN', 'RETURNING', 'DRV_RET_PICK', 'DRV_RET_GO']], ['At Stock · to decide', ['ATHUB']], ['In the Workshop', ['WORKSHOP', 'REPAIRING', 'REPAIRED']]];
+const DASH_PHASES = [['Waiting for your approval', ['TL']], ['Approved · Stock to send', ['STOCK', 'REPL', 'REPL_GO', 'DRV_PICK', 'DRV_GO', 'DRV_COUR']], ['With the engineer', ['DISPATCHED', 'RECEIVED', 'USE_OK', 'REPL_CONF']], ['Return on its way back', ['RETURN', 'COUR_DRV', 'RETURNING', 'DRV_RET_PICK', 'DRV_RET_GO']], ['At Stock · to decide', ['ATHUB']], ['In the Workshop', ['WORKSHOP', 'REPAIRING', 'REPAIRED']]];
 function dashModel(jobs, led, r) {
   const units = e => Math.abs(+e.qty || 0) || 1, B = dashBuckets(r), start = r.start, end = r.end, pStart = start - (end - start);
   const cnt = (k, s, t) => sum(led.filter(e => e.at >= s && e.at < t), e => evIn(e, k) * units(e));
@@ -6387,8 +6422,8 @@ const logCutNote = () => dashLog && dashLog.cut ? '<p class="note">The screen sh
 /* returns from engineers: due a set number of days after the install (Muscat Main Hub and other hubs, Database → Return deadline) */
 function returnsData(jobs, now, r) {   /* r: only the returns sent in that period count in the averages (Reports → Returns, 14 Dec 2026) */
   now = now || Date.now();
-  const out = jobs.filter(j => ['RETURN', 'RETURNING'].includes(j.status) && j.ret);
-  const waiting = out.filter(j => j.status === 'RETURN'), transit = out.filter(j => j.status === 'RETURNING');
+  const out = jobs.filter(j => ['RETURN'].concat(RET_GOING).includes(j.status) && j.ret);
+  const waiting = out.filter(j => j.status === 'RETURN'), transit = out.filter(j => RET_GOING.includes(j.status));
   const late = waiting.filter(j => retDue(j) < now), soon = waiting.filter(j => { const t = retDue(j) - now; return t >= 0 && t < DAY; }), fine = waiting.filter(j => retDue(j) - now >= DAY);
   const eng = new Map();
   for (const j of waiting) {
@@ -6549,8 +6584,8 @@ function retProblemsCard(r) {
 }
 function repReturns() {
   const r = wspRange('retMode'), R = returnsData(JOBS, 0, r), now = R.now; needJobsFrom(r.start);
-  const list = R.out.slice().sort((a, b) => ((a.status === 'RETURNING') - (b.status === 'RETURNING')) || (retDue(a) - retDue(b)));
-  const row = j => { const late = isLate(j), due = retDue(j); return `<div class="row${late ? ' is-late-row' : ''}"><span class="lead ${late ? 'bad' : j.status === 'RETURNING' ? 'info' : due - now < DAY ? 'warn' : 'ok'}">${ic(j.status === 'RETURNING' ? 'truck' : late ? 'alert' : 'ret', 'sm')}</span><button class="main rowbtn" data-a="sheet" data-s="job" data-id="${esc(j.id)}"><span class="t1">${tag(j.ret.pn)} ${j.ret.sn ? `<span class="mono">SN ${esc(j.ret.sn)}</span>` : '× ' + (j.ret.qty || 1)} ${lateChip(j)}</span><span class="t2">${esc(j.techName)} · ${esc(HUB_NAME[jobHub(j)] || jobHub(j))} · ${j.ret.type === 'defective' ? 'defective' : 'unused'}</span><span class="t3">${j.status === 'RETURNING' ? `On the way · sent ${rel(j.ret.shippedAt)}` : esc(dueText(due))}${(j.reminders || []).length ? ` · reminded ${j.reminders.length}×, last ${rel(j.reminders[j.reminders.length - 1].at)}` : ''}</span></button>${j.status === 'RETURN' && (ME() || {}).role === 'TL' ? `<button class="btn sm sec" data-a="remind" data-id="${esc(j.id)}">${ic('bell', 'sm')}Remind</button>` : ''}</div>`; };
+  const list = R.out.slice().sort((a, b) => (RET_GOING.includes(a.status) - RET_GOING.includes(b.status)) || (retDue(a) - retDue(b)));
+  const row = j => { const late = isLate(j), due = retDue(j); return `<div class="row${late ? ' is-late-row' : ''}"><span class="lead ${late ? 'bad' : RET_GOING.includes(j.status) ? 'info' : due - now < DAY ? 'warn' : 'ok'}">${ic(RET_GOING.includes(j.status) ? 'truck' : late ? 'alert' : 'ret', 'sm')}</span><button class="main rowbtn" data-a="sheet" data-s="job" data-id="${esc(j.id)}"><span class="t1">${tag(j.ret.pn)} ${j.ret.sn ? `<span class="mono">SN ${esc(j.ret.sn)}</span>` : '× ' + (j.ret.qty || 1)} ${lateChip(j)}</span><span class="t2">${esc(j.techName)} · ${esc(HUB_NAME[jobHub(j)] || jobHub(j))} · ${j.ret.type === 'defective' ? 'defective' : 'unused'}</span><span class="t3">${j.status === 'COUR_DRV' ? `With the courier · driver to collect · sent ${rel(j.ret.shippedAt)}` : j.status === 'RETURNING' ? `On the way · sent ${rel(j.ret.shippedAt)}` : esc(dueText(due))}${(j.reminders || []).length ? ` · reminded ${j.reminders.length}×, last ${rel(j.reminders[j.reminders.length - 1].at)}` : ''}</span></button>${j.status === 'RETURN' && (ME() || {}).role === 'TL' ? `<button class="btn sm sec" data-a="remind" data-id="${esc(j.id)}">${ic('bell', 'sm')}Remind</button>` : ''}</div>`; };
   return `<div class="dash">
     ${returnsCard(R, 0)}
     <div class="card">${cardH('Engineers with a return waiting', R.engineers.length ? `${R.engineers.filter(e => e.late).length} late` : '')}
@@ -6827,8 +6862,8 @@ const BOX = { boxed: true };
 const groupRows = (items, key, val, extra) => groupSum(items, key, val).map(([k, v]) => [k, r3(v)].concat(extra ? [extra(k)] : []));
 async function retXl() {
   const r = wspRange('retMode'), jobs = await allJobs(), R = returnsData(jobs, 0, r), now = R.now;
-  const state = j => j.status === 'RETURNING' ? 'On the way to Stock' : retDue(j) < now ? 'Overdue' : retDue(j) - now < DAY ? 'Due within 24 h' : 'On time';
-  const out = R.out.slice().sort((a, b) => ((a.status === 'RETURNING') - (b.status === 'RETURNING')) || (retDue(a) - retDue(b)))
+  const state = j => j.status === 'COUR_DRV' ? 'With the courier · driver to collect' : j.status === 'RETURNING' ? 'On the way to Stock' : retDue(j) < now ? 'Overdue' : retDue(j) - now < DAY ? 'Due within 24 h' : 'On time';
+  const out = R.out.slice().sort((a, b) => (RET_GOING.includes(a.status) - RET_GOING.includes(b.status)) || (retDue(a) - retDue(b)))
     .map(j => [j.id, j.techName || '', HUB_NAME[jobHub(j)] || jobHub(j), j.ret.pn || '', j.ret.sn || '', j.ret.qty || 1, isoDT(j.use && j.use.at), isoDT(retDue(j)), state(j), isLate(j) ? durDH(now - retDue(j)) : '']);
   const engRows = R.engineers.map(e => [e.name, HUB_NAME[e.hub] || e.hub, e.n, e.late, e.late ? durDH(e.worst) : 'On time']);
   const prob = jobs.filter(j => j.ret && j.ret.hubAt && retProblems(j.ret).length && inPer(r, j.ret.hubAt)).sort((a, b) => b.ret.hubAt - a.ret.hubAt)
@@ -7533,10 +7568,18 @@ function wspRows(jobs) {
   return jobs.filter(j => isRepairedJob(j) && j.ws.doneAt >= r.start && j.ws.doneAt < r.end && (!who || (wsRep(j).id || wsRep(j).name) === who)
     && (!q || [j.ret.pn, j.ret.sn, j.ret.name, wsRep(j).name, j.customer, j.id].some(x => String(x || '').toUpperCase().includes(q)))).sort((a, b) => b.ws.doneAt - a.ws.doneAt);
 }
+/* the repair description and the Terminal ID in the Workshop reports (Mohamed, 16 Dec 2026): the machine the part came
+   from, what the engineer wrote when he sent it back, and the Workshop's What was wrong and How it was fixed */
+const WS_DESC_HEAD = ['Terminal ID', 'Engineer’s issue description', 'What was wrong', 'How it was fixed'];
+const wsDesc = j => [j.machine || '', (j.ret && j.ret.issue) || '', (j.ws && j.ws.diagnosis) || '', (j.ws && j.ws.fix) || ''];
+function wsDescCell(j) {
+  const [, issue, wrong, fixed] = wsDesc(j);
+  return [['Engineer', issue], ['What was wrong', wrong], ['How it was fixed', fixed]].filter(x => x[1]).map(([k, v]) => `<div><span class="muted">${k}:</span> ${esc(v)}</div>`).join('');
+}
 function wspList() {
   const rs = wspRows(JOBS);
   return `<div class="kpis">${kpi('Parts repaired', sum(rs, repQty))}${kpi('Points', ptsTxt(sum(rs, repPts)))}${kpi('Repair cost', money(sum(rs, j => +j.ws.total || 0)).replace('OMR ', '') + '<small>OMR</small>')}${kpi('Average time', rs.length ? (Math.round(sum(rs, j => +j.ws.hours || 0) / rs.length * 10) / 10) + ' h' : '–')}</div>
-    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Hours', 'Cost', 'Points'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`), 'No repaired parts in this period.')}
+    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Hours', 'Cost', 'Points', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No repaired parts in this period.')}
     ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}`;
 }
 function repWsParts() {
@@ -7579,7 +7622,7 @@ function wioList() {
   const r = wspRange('wioMode'), rs = wioRows(JOBS), us = wioUsedRows(JOBS), inR = t => +t >= r.start && +t < r.end;
   const cameIn = rs.filter(j => inR(j.ws.inAt)), went = rs.filter(j => wioOut(j) && inR(j.ws.doneAt)), now = rs.filter(j => !wioOut(j));
   return `<div class="kpis">${kpi('Came in', sum(cameIn, repQty))}${kpi('Went out', sum(went, repQty))}${kpi('In the Workshop now', sum(now, repQty))}${kpi('Spare parts used', sum(us, x => +x.p.qty || 1))}</div>
-    <section class="blk"><div class="sec-h"><h2>Parts in and out</h2></div>${tbl(['In', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.inAt))}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td>${esc(j.ws.by || '')}</td><td>${esc(wioRepBy(j))}</td><td>${wioOut(j) ? esc(fmtDT(j.ws.doneAt)) : ''}</td><td>${esc(wioTo(j))}</td><td>${esc(wioRes(j))}</td></tr>`), 'No parts in this period.')}
+    <section class="blk"><div class="sec-h"><h2>Parts in and out</h2></div>${tbl(['In', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.inAt))}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td>${esc(j.ws.by || '')}</td><td>${esc(wioRepBy(j))}</td><td>${wioOut(j) ? esc(fmtDT(j.ws.doneAt)) : ''}</td><td>${esc(wioTo(j))}</td><td>${esc(wioRes(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No parts in this period.')}
     ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}</section>
     <section class="blk"><div class="sec-h"><h2>Spare parts used in repairs</h2>${us.length ? `<span class="t3 muted">${money(sum(us, x => +x.p.cost || 0))}</span>` : ''}</div>${tbl(['When', 'Part number', 'Part name', 'Serial / qty', 'Taken from', 'Cost', 'For the repair of', 'By'], us.slice(0, 300).map(({ p, j }) => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(p.at))}</td><td class="mono">${esc(p.pn)}</td><td>${esc(p.name || partName(p.pn) || '')}</td><td class="mono">${esc(p.sn || '× ' + (p.qty || 1))}</td><td>${esc(wioFrom(p))}</td><td class="r">${money(+p.cost || 0)}</td><td class="mono">${esc(wioFor(j))}</td><td>${esc(p.by || '')}</td></tr>`), 'No spare parts used in this period.')}
     ${us.length > 300 ? `<p class="note">Showing the newest 300 of ${us.length}. The Excel file has them all.</p>` : ''}</section>`;
@@ -7638,7 +7681,7 @@ const repRow = j => [fmtDT(j.ws.doneAt), wsRep(j).name, j.ret.pn, j.ret.name || 
 function wsPerfSheets(M) {
   return [['Summary', ['Member', 'Parts repaired', 'Points', 'Weekly target', 'Holidays', 'Leave days', M.custom ? 'Target for the period' : 'Target this week', 'Result', 'Difference'],
     M.rows.map(r => [r.m.name, r.n, r.points, r.t.base || '', r.t.hol, r.t.lv, r.t.base ? r.t.target : '', r.res.label, r.t.base && r.t.avail ? r.res.diff : ''])],
-  ['Repaired parts', REP_HEAD, M.reps.map(repRow)],
+  ['Repaired parts', REP_HEAD.concat(WS_DESC_HEAD), M.reps.map(j => repRow(j).concat(wsDesc(j)))],
   ['Parts list', ['Part number', 'Part name', 'Weightage'], Object.values(PARTS).filter(p => p.pn).sort((a, b) => String(a.pn).localeCompare(String(b.pn))).map(p => [p.pn, p.name || '', ptsOf(p.pn)])]];
 }
 let wsXlsBusy = false;
@@ -7654,8 +7697,8 @@ async function wsPartsExcel() {
   if (wsXlsBusy) return; wsXlsBusy = true;
   try {
     const rs = wspRows(await allJobs());
-    await saveSheets(`SPMS-repaired-parts-${ymd(Date.now())}.xlsx`, [['Repaired parts', REP_HEAD.slice(0, 9).concat(['Customer reference', 'Repair hours', 'Labour (OMR)', 'Parts used (OMR)', 'Total (OMR)', 'Request']),
-      rs.map(j => repRow(j).slice(0, 9).concat([j.custRef || '', j.ws.hours != null ? +j.ws.hours : '', j.ws.labour != null ? +j.ws.labour : '', j.ws.matCost != null ? +j.ws.matCost : '', j.ws.total != null ? +j.ws.total : '', j.id]))]]);
+    await saveSheets(`SPMS-repaired-parts-${ymd(Date.now())}.xlsx`, [['Repaired parts', REP_HEAD.slice(0, 9).concat(['Customer reference', 'Repair hours', 'Labour (OMR)', 'Parts used (OMR)', 'Total (OMR)', 'Request'], WS_DESC_HEAD),
+      rs.map(j => repRow(j).slice(0, 9).concat([j.custRef || '', j.ws.hours != null ? +j.ws.hours : '', j.ws.labour != null ? +j.ws.labour : '', j.ws.matCost != null ? +j.ws.matCost : '', j.ws.total != null ? +j.ws.total : '', j.id], wsDesc(j)))]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
   finally { wsXlsBusy = false; }
 }
@@ -7665,8 +7708,8 @@ async function wioExcel() {
   try {
     const jobs = await allJobs(), rs = wioRows(jobs), us = wioUsedRows(jobs);
     await saveSheets(`SPMS-workshop-in-out-${ymd(Date.now())}.xlsx`, [
-      ['Parts in and out', ['In', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Came from', 'Customer reference', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair hours', 'Total (OMR)', 'Request'],
-        rs.map(j => [fmtDT(j.ws.inAt), j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), repFrom(j), j.custRef || '', j.ws.by || '', wioRepBy(j), wioOut(j) ? fmtDT(j.ws.doneAt) : '', wioTo(j), wioRes(j), wioOut(j) && j.ws.hours != null ? +j.ws.hours : '', wioOut(j) && j.ws.total != null ? +j.ws.total : '', j.id])],
+      ['Parts in and out', ['In', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Came from', 'Customer reference', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair hours', 'Total (OMR)', 'Request'].concat(WS_DESC_HEAD),
+        rs.map(j => [fmtDT(j.ws.inAt), j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), repFrom(j), j.custRef || '', j.ws.by || '', wioRepBy(j), wioOut(j) ? fmtDT(j.ws.doneAt) : '', wioTo(j), wioRes(j), wioOut(j) && j.ws.hours != null ? +j.ws.hours : '', wioOut(j) && j.ws.total != null ? +j.ws.total : '', j.id].concat(wsDesc(j)))],
       ['Spare parts used', ['When', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Taken from', 'Unit price (OMR)', 'Cost (OMR)', 'For the repair of', 'By', 'Request'],
         us.map(({ p, j }) => [fmtDT(p.at), p.pn, p.name || partName(p.pn) || '', p.sn || '', +p.qty || 1, wioFrom(p), +p.price || 0, +p.cost || 0, wioFor(j), p.by || '', j.id])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
