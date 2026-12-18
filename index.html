@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-ZKNiyxLAed8tFd5OILSs+eXLvJhMlQgncL00i2i3j3s=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-6rMsDjCBKV8e+YP/BtSJNwmXXDnmlWvw+Gf8TL+ibYI=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261217113427">
+<meta name="spms-build" content="20261217150234">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -1285,6 +1285,13 @@ const sum = (arr, f) => arr.reduce((a, x) => a + (+f(x) || 0), 0);
 const r3 = v => Math.round((+v || 0) * 1000) / 1000;
 const normPN = x => String(x || '').trim().toUpperCase();
 const normSN = x => String(x || '').trim().toUpperCase();
+/* No SN (17 Dec 2026, Mohamed): a part that has no serial number. Stock can send it, the engineer can return a removed
+   part and Stock can send a replacement without one; the item or the return keeps noSn: true, and screens, the history
+   and the reports show "No SN" where the serial number would be */
+const noSnTxt = q => (+q || 1) > 1 ? 'No SN × ' + q : 'No SN';
+const unitTxt = t => t.sn || (t.noSn ? noSnTxt(t.qty) : 'bulk × ' + t.qty);   /* a dispatched item, in the history */
+const retSnTxt = r => r.sn ? 'SN ' + r.sn : r.noSn ? noSnTxt(r.qty || 1) : '× ' + (r.qty || 1);   /* a returned part */
+const snCell = x => (x && x.sn) || (x && x.noSn ? 'No SN' : '');   /* a report's serial number cell */
 const docId = pn => 'P-' + normPN(pn).replace(/[^A-Za-z0-9_\-.:@+]/g, c => '~' + c.charCodeAt(0).toString(16));
 const rid = p => p + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
 const qtyOf = l => l.sn ? 1 : (+l.qty || 0);
@@ -2694,7 +2701,7 @@ async function budgetCharge(j, on) {
    in the inventory need the serial number typed in. Without enough serial numbers the request stays pending (nothing is sent). */
 function dispatchPlan(j, d) {
   const need = j.qtyApproved || j.qty; const avail = hubLines(j.pn).filter(l => l.loc !== notFrom(j));   /* a hub isn't refilled from itself */
-  const typed = parseSNs(d.msns);
+  const noSn = d.nosn === 'yes', typed = noSn ? [] : parseSNs(d.msns);   /* No SN: the parts have no serial number (17 Dec 2026) */
   if (new Set(typed).size !== typed.length) throw E('The same serial number is listed twice.');
   if (avail.length) {
     const keys = (d.items || []).filter(k => avail.some(l => l.key === k));
@@ -2702,10 +2709,15 @@ function dispatchPlan(j, d) {
     const plan = []; let left = need, bulkNeed = 0;
     for (const k of keys) { if (left <= 0) break; const l = avail.find(x => x.key === k); const n = Math.min(qtyOf(l), left); plan.push({ key: k, qty: n, loc: l.loc, sn: l.sn }); if (!l.sn) bulkNeed += n; left -= n; }
     const send = need - left;
-    if (bulkNeed > 0 && typed.length < bulkNeed) throw E(`Add a serial number for every part you send. ${bulkNeed} ${bulkNeed === 1 ? 'has' : 'have'} no serial number in stock — type ${bulkNeed === 1 ? 'it' : 'them'} into the serial numbers box.`);
-    return { need, send, rest: left, plan, manual: false, typed, bulkNeed };
+    if (bulkNeed > 0 && !noSn && typed.length < bulkNeed) throw E(`Add a serial number for every part you send. ${bulkNeed} ${bulkNeed === 1 ? 'has' : 'have'} no serial number in stock — type ${bulkNeed === 1 ? 'it' : 'them'} into the serial numbers box, or tap No SN.`);
+    return { need, send, rest: left, plan, manual: false, typed, bulkNeed, noSn: noSn && bulkNeed > 0 };
   }
   const from = HUBS.includes(d.from) ? d.from : HUBS[0];
+  if (noSn) {   /* not in the inventory and no serial number: Stock types how many it sends */
+    const q = parseInt(d.mqty, 10);
+    if (!(q >= 1 && q <= need)) throw E(`Enter how many you send: 1 to ${need}.`);
+    return { need, send: q, rest: need - q, plan: [], manual: true, sns: [], typed: [], from, noSn: true };
+  }
   if (!typed.length) throw E('Enter the serial number of the part you are sending. A part can’t be sent without one.');
   if (typed.length > need) throw E(`You listed ${typed.length} serial numbers but only ${need} are approved.`);
   const send = typed.length;
@@ -2776,11 +2788,12 @@ async function stockDispatch(id, d) {
   return jobStep(id, ['STOCK', 'REPL'], 'STOCK', async (j, me) => {
     const dv = deliveryOf(d, j.techName, true), p = dispatchPlan(j, d), refill = j.type === 'hubrep', dc = dv.delivery === 'drvcour', then = refill ? 'REPL_CONF' : 'DISPATCHED';
     let items, taken = null;
-    if (p.manual) items = p.sns.map(sn => ({ pn: normPN(j.pn), name: j.desc || partName(j.pn), sn, qty: 1, from: p.from, cond: 'Not in inventory', price: +part(j.pn).price || 0 }));
-    else { taken = await takeMany(p.plan); items = assignSns(taken, p.typed); }
+    if (p.manual) items = p.noSn ? [{ pn: normPN(j.pn), name: j.desc || partName(j.pn), sn: '', noSn: true, qty: p.send, from: p.from, cond: 'Not in inventory', price: +part(j.pn).price || 0 }]
+      : p.sns.map(sn => ({ pn: normPN(j.pn), name: j.desc || partName(j.pn), sn, qty: 1, from: p.from, cond: 'Not in inventory', price: +part(j.pn).price || 0 }));
+    else { taken = await takeMany(p.plan); items = assignSns(taken, p.typed); if (p.noSn) items = items.map(t => t.sn ? t : Object.assign({}, t, { noSn: true })); }
     try {
       const now = Date.now(), courier = dv.courier, ref = (d.ref || '').trim() || 'DSP-' + id.slice(-6);
-      const sns = items.map(t => t.sn || 'bulk × ' + t.qty).join(', '), from = [...new Set(items.map(t => t.from))].join(' + ');
+      const sns = items.map(unitTxt).join(', '), from = [...new Set(items.map(t => t.from))].join(' + ');
       const extra = { dispatch: Object.assign({ by: me.name, at: now, items, sn: sns, from, ref }, dv, dc ? { then } : {}) };
       let childId = null;
       if (p.rest > 0) { childId = `${j.id}-B${(j.backorders || []).length + 1}`; extra.backorders = (j.backorders || []).concat([childId]); }
@@ -2790,7 +2803,7 @@ async function stockDispatch(id, d) {
         await saveJob(child);
       }
       await saveJob(doc);
-      for (const t of items) log({ t: j.type === 'rep' ? 'Sent to van stock' : refill ? 'Refill sent to hub' : 'Dispatched to technician', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: j.type === 'rep' ? vanLoc(j.techId) : refill ? j.to : j.techName, ref: j.id });
+      for (const t of items) log(Object.assign({ t: j.type === 'rep' ? 'Sent to van stock' : refill ? 'Refill sent to hub' : 'Dispatched to technician', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: j.type === 'rep' ? vanLoc(j.techId) : refill ? j.to : j.techName, ref: j.id }, t.noSn ? { note: 'No SN' } : {}));
       return doc;
     } catch (e) { if (taken) await putBack(taken); throw e; }
   });
@@ -2816,12 +2829,12 @@ async function techReceive(id) {
     const now = Date.now(); const items = (j.dispatch && j.dispatch.items) || [];
     if (j.type === 'rep' || j.forVan) {
       for (const t of items) { await putLine(vanLoc(me.id), t.pn, { sn: t.sn, qty: t.qty, cond: t.cond === 'Not in inventory' ? 'New' : t.cond, name: t.name, source: (j.forVan ? 'Van request ' : 'Restock ') + j.id }); log({ t: 'Received into van', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: vanLoc(me.id), ref: j.id }); }
-      return saveJob(nextDoc(j, me, 'CLOSED', j.forVan ? 'Van part received into van' : 'Restock received into van', items.map(t => t.sn || 'bulk × ' + t.qty).join(', '), { receivedAt: now, outcome: 'Added to van stock' }));
+      return saveJob(nextDoc(j, me, 'CLOSED', j.forVan ? 'Van part received into van' : 'Restock received into van', items.map(unitTxt).join(', '), { receivedAt: now, outcome: 'Added to van stock' }));
     }
     if (j.forHub) {   /* hub stock a regional engineer asked for: onto his hub's shelf */
       const h = j.hub; if (h !== myHub()) throw E(`These parts are for ${HUB_NAME[h] || h}. The engineer of that hub confirms them.`);
       for (const t of items) { await putLine(h, t.pn, { sn: t.sn, qty: t.qty, cond: t.cond === 'Not in inventory' ? 'New' : t.cond, name: t.name, source: 'Hub request ' + j.id }); log({ t: 'Received at hub', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: h, ref: j.id }); }
-      return saveJob(nextDoc(j, me, 'CLOSED', 'Received onto the hub shelf', `${items.map(t => t.sn || 'bulk × ' + t.qty).join(', ')} into ${HUB_NAME[h] || h}`, { receivedAt: now, outcome: 'Added to hub stock' }));
+      return saveJob(nextDoc(j, me, 'CLOSED', 'Received onto the hub shelf', `${items.map(unitTxt).join(', ')} into ${HUB_NAME[h] || h}`, { receivedAt: now, outcome: 'Added to hub stock' }));
     }
     for (const t of items) log({ t: 'Received by technician', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: me.name, ref: j.id });
     return saveJob(nextDoc(j, me, 'RECEIVED', 'Receipt confirmed', (j.dispatch && j.dispatch.sn) || '', { receivedAt: now }));
@@ -2841,7 +2854,7 @@ async function techTakeHub(id, d) {
   return jobStep(id, 'USE_OK', 'TECH', async (j, me) => {
     const taken = await takeMany(takePlan(j, d)), now = Date.now(), items = taken.map(t => Object.assign({}, t, { from: j.hub }));
     try {
-      const sns = items.map(t => t.sn || 'bulk × ' + t.qty).join(', ');
+      const sns = items.map(unitTxt).join(', ');
       const doc = await saveJob(nextDoc(j, me, 'RECEIVED', 'Taken from the hub', `${sns} from ${HUB_NAME[j.hub] || j.hub}`, { dispatch: { by: me.name, at: now, items, sn: sns, from: j.hub, courier: 'Taken from the hub', ref: '' }, receivedAt: now }));
       for (const t of items) log({ t: 'Taken from hub', pn: t.pn, sn: t.sn, qty: t.qty, from: j.hub, to: me.name, ref: j.id });
       return doc;
@@ -2863,7 +2876,7 @@ async function techHubArrived(id) {
   return jobStep(id, 'REPL_CONF', 'TECH', async (j, me) => {
     const items = (j.dispatch && j.dispatch.items) || [], now = Date.now();
     for (const t of items) { await putLine(j.to, t.pn, { sn: t.sn, qty: t.qty, cond: t.cond === 'Not in inventory' ? 'New' : t.cond, name: t.name, source: 'Refill ' + j.id }); log({ t: 'Refill received at hub', pn: t.pn, sn: t.sn, qty: t.qty, from: t.from, to: j.to, ref: j.id }); }
-    return saveJob(nextDoc(j, me, 'CLOSED', j.xfer ? 'Received at the hub' : 'Refill received at the hub', `${items.map(t => t.sn || 'bulk × ' + t.qty).join(', ')} into ${HUB_NAME[j.to] || j.to}`, { receivedAt: now, outcome: j.xfer ? 'Received at the hub' : 'Hub refilled' }));
+    return saveJob(nextDoc(j, me, 'CLOSED', j.xfer ? 'Received at the hub' : 'Refill received at the hub', `${items.map(unitTxt).join(', ')} into ${HUB_NAME[j.to] || j.to}`, { receivedAt: now, outcome: j.xfer ? 'Received at the hub' : 'Hub refilled' }));
   });
 }
 function unitsOf(j) {
@@ -2882,10 +2895,15 @@ function planUse(j, d) {
     if (u.kind === 'sn') {
       const out = d['u' + i + '_out'] || 'used';   /* used (installed) · doa (arrived faulty) · van (works, kept in van) · return (works, back to stock) */
       if (out === 'used') {
-        const rsn = normSN(d['u' + i + '_rsn']); if (!rsn) throw E(`Enter the serial number of the defective part you removed${tagI}.`);
+        const rpn = normPN(d['u' + i + '_rpn']) || u.pn;
+        if (d['u' + i + '_rnosn'] === 'yes') {   /* No SN (17 Dec 2026): the removed part has no serial number */
+          rets.push({ type: 'defective', pn: rpn, sn: '', noSn: true, qty: 1, name: u.name || j.desc, installedSn: u.sn });
+          useUnits.push({ sn: u.sn, used: true, removedPn: rpn, removedSn: '', removedNoSn: true });
+          return;
+        }
+        const rsn = normSN(d['u' + i + '_rsn']); if (!rsn) throw E(`Enter the serial number of the defective part you removed${tagI}, or tap No SN.`);
         if (installed.includes(rsn)) throw E('The removed serial number must differ from the one you installed.');
         if (seen.has(rsn)) throw E('Each removed part needs its own serial number.'); seen.add(rsn);
-        const rpn = normPN(d['u' + i + '_rpn']) || u.pn;
         rets.push({ type: 'defective', pn: rpn, sn: rsn, qty: 1, name: u.name || j.desc, installedSn: u.sn });
         useUnits.push({ sn: u.sn, used: true, removedPn: rpn, removedSn: rsn });
       } else if (out === 'doa') {
@@ -2923,14 +2941,14 @@ function planUse(j, d) {
 function logUseInstalls(j, useUnits, me) {
   for (const u of useUnits) {
     if (u.bulk) { if (u.used) { log({ t: 'Installed', pn: j.pn, qty: u.used, from: me.name, to: j.machine, ref: j.id }); log({ t: 'Removed from machine', pn: j.pn, qty: u.used, from: j.machine, to: me.name, ref: j.id }); } continue; }
-    if (u.used) { log({ t: 'Installed', pn: j.pn, sn: u.sn, from: me.name, to: j.machine, ref: j.id }); log({ t: 'Removed from machine', pn: u.removedPn, sn: u.removedSn, from: j.machine, to: me.name, ref: j.id }); }
+    if (u.used) { log({ t: 'Installed', pn: j.pn, sn: u.sn, from: me.name, to: j.machine, ref: j.id }); log(Object.assign({ t: 'Removed from machine', pn: u.removedPn, sn: u.removedSn, from: j.machine, to: me.name, ref: j.id }, u.removedNoSn ? { note: 'No SN' } : {})); }
   }
 }
 async function techUse(id, d) {
   return jobStep(id, 'RECEIVED', 'TECH', async (j, me) => {
     const { rets, useUnits, us, vanAdds, hubBack } = planUse(j, d); const now = Date.now(), due = now + returnDays(jobHub(j)) * DAY, note = (d.note || '').trim();
-    const firstUsed = useUnits.find(u => u.used && u.removedSn);
-    const use = { at: now, replaced: useUnits.some(u => u.used), units: useUnits, note, removedPn: firstUsed ? firstUsed.removedPn : '', removedSn: firstUsed ? firstUsed.removedSn : '', vanKept: vanAdds.length };
+    const firstUsed = useUnits.find(u => u.used && (u.removedSn || u.removedNoSn));
+    const use = { at: now, replaced: useUnits.some(u => u.used), units: useUnits, note, removedPn: firstUsed ? firstUsed.removedPn : '', removedSn: firstUsed ? firstUsed.removedSn : '', vanKept: vanAdds.length }; if (firstUsed && firstUsed.removedNoSn) use.removedNoSn = true;
     /* parts the engineer keeps: add them to their van stock now */
     for (const v of vanAdds) {
       await putLine(vanLoc(me.id), v.pn, { sn: v.sn, qty: v.qty, cond: 'New', name: v.name, source: `Kept from ${j.id}` });
@@ -2949,14 +2967,14 @@ async function techUse(id, d) {
       const doc = nextDoc(j, me, 'CLOSED', vanAdds.length ? 'Kept in van · no return' : hubBack.length ? 'Not used · back in the hub' : 'Done · no return', (vanTxt.join(' · ') || 'Nothing to return') + (note ? ' · ' + note : ''), { use, outcome: vanAdds.length ? 'Kept in van' : hubBack.length ? 'Back in the hub' : 'Closed', closedAt: now, rcvPhotos: (d.photos || []).slice(0, 3) });
       await saveJob(doc); logUseInstalls(j, useUnits, me); return doc;
     }
-    const summary = rets.map(r => `${r.arrived ? 'return faulty-on-arrival' : r.type === 'defective' ? 'return defective' : 'return unused'} ${r.pn}${r.sn ? ' SN ' + r.sn : ' × ' + r.qty}`).concat(vanTxt).join(' · ');
+    const summary = rets.map(r => `${r.arrived ? 'return faulty-on-arrival' : r.type === 'defective' ? 'return defective' : 'return unused'} ${r.pn} ${retSnTxt(r)}`).concat(vanTxt).join(' · ');
     const kids = [];
     for (let k = 1; k < rets.length; k++) {
       const cid = `${j.id}-S${(j.splits || []).length + k}`, r = rets[k];
       const item = r.type === 'unused' || r.arrived ? (us.find(u => u.sn && u.sn === r.sn) || {}).item : (r.installedSn ? (us.find(u => u.sn === r.installedSn) || {}).item : null);
       kids.push(Object.assign(cleanCopy(j), { id: cid, parent: j.id, split: true, qty: r.qty, qtyApproved: r.qty, status: 'RETURN', open: true, createdAt: now, updatedAt: now, updatedBy: me.name,
         dispatch: Object.assign({}, j.dispatch, { items: item ? [item] : [{ pn: r.pn, sn: '', qty: r.qty, from: (j.dispatch || {}).from }] }), use: Object.assign({}, use, { units: [] }), ret: Object.assign({ due }, r),
-        history: [{ at: now, by: me.name, role: ROLE.TECH, action: 'Separate return created', note: `Split from ${j.id}: ${r.arrived ? 'faulty-on-arrival' : r.type === 'defective' ? 'defective' : 'unused'} ${r.pn}${r.sn ? ' SN ' + r.sn : ' × ' + r.qty}` }] }));
+        history: [{ at: now, by: me.name, role: ROLE.TECH, action: 'Separate return created', note: `Split from ${j.id}: ${r.arrived ? 'faulty-on-arrival' : r.type === 'defective' ? 'defective' : 'unused'} ${r.pn} ${retSnTxt(r)}` }] }));
     }
     for (const c of kids) await saveJob(c);
     const doc = nextDoc(j, me, 'RETURN', use.replaced ? 'Replacement recorded' : rets[0].arrived ? 'Part arrived faulty' : 'Part not used', summary + (note ? ' · ' + note : ''), { use, ret: Object.assign({ due }, rets[0]), splits: (j.splits || []).concat(kids.map(c => c.id)), rcvPhotos: (d.photos || []).slice(0, 3) });
@@ -2970,10 +2988,18 @@ async function techFixSn(id, d) {
     const fsn = normSN(d.fsn); if (!fsn) throw E('Enter the correct serial number.');
     const why = (d.fwhy || '').trim(); if (!why) throw E('Say why the serial number is being corrected.');
     const old = j.ret.sn; if (fsn === old) throw E('That is the same serial number.');
-    const ret = Object.assign({}, j.ret, { sn: fsn, snWas: old });
-    const use = Object.assign({}, j.use); if (use.removedSn === old) use.removedSn = fsn; if (Array.isArray(use.units)) use.units = use.units.map(u => u.removedSn === old ? Object.assign({}, u, { removedSn: fsn }) : u);
-    const doc = await saveJob(nextDoc(j, me, 'RETURN', 'Serial number corrected', `${old || '(none)'} → ${fsn}: ${why}`, { ret, use }));
-    log({ t: 'Serial corrected', pn: j.ret.pn, sn: fsn, from: me.name, to: me.name, ref: j.id, note: `Was ${old || '(none)'}: ${why}` });
+    const ret = Object.assign({}, j.ret, { sn: fsn, snWas: old }), wasTxt = old || (j.ret.noSn ? 'No SN' : '(none)');
+    const use = Object.assign({}, j.use);
+    if (!j.ret.noSn) { if (use.removedSn === old) use.removedSn = fsn; if (Array.isArray(use.units)) use.units = use.units.map(u => u.removedSn === old ? Object.assign({}, u, { removedSn: fsn }) : u); }
+    else {   /* it was returned as No SN (17 Dec 2026): now it has one; only this part's unit changes */
+      delete ret.noSn;
+      const hit = u => u.removedNoSn && (!j.ret.installedSn || u.sn === j.ret.installedSn);
+      if (Array.isArray(use.units)) use.units = use.units.map(u => { if (!hit(u)) return u; const x = Object.assign({}, u, { removedSn: fsn }); delete x.removedNoSn; return x; });
+      const fu = (use.units || []).find(u => u.used && (u.removedSn || u.removedNoSn));
+      if (fu) { use.removedSn = fu.removedSn || ''; if (fu.removedNoSn) use.removedNoSn = true; else delete use.removedNoSn; } else if (use.removedNoSn) { use.removedSn = fsn; delete use.removedNoSn; }
+    }
+    const doc = await saveJob(nextDoc(j, me, 'RETURN', 'Serial number corrected', `${wasTxt} → ${fsn}: ${why}`, { ret, use }));
+    log({ t: 'Serial corrected', pn: j.ret.pn, sn: fsn, from: me.name, to: me.name, ref: j.id, note: `Was ${wasTxt}: ${why}` });
     return doc;
   });
 }
@@ -3146,12 +3172,13 @@ function checkRoute(j, d) {
   if (route === 'stock' && j.ret.type !== 'unused') throw E('A defective part cannot go back to stock without repair.');
   if (route === 'stock' && !binTxt(d.bin)) throw E(BIN_MSG);
   const rep = d.replace === 'yes' && canReplace(j);
-  if (rep && !normSN(d.repSn)) throw E('Enter the serial number of the replacement part you are sending.');
+  const repNo = d.repNosn === 'yes', repSnTxt = repNo ? 'No SN' : 'SN ' + normSN(d.repSn);   /* No SN (17 Dec 2026) */
+  if (rep && !repNo && !normSN(d.repSn)) throw E('Enter the serial number of the replacement part you are sending, or tap No SN.');
   if (rep) deliveryOf(d, j.techName);
-  const repTxt = rep ? ` A replacement (SN ${normSN(d.repSn)}) is sent to ${j.techName}.` : '';
+  const repTxt = rep ? ` A replacement (${repSnTxt}) is sent to ${j.techName}.` : '';
   if (route === 'scrap') return `Scrap ${what}?${repTxt} This can’t be undone.`;
   if (route === 'consume') return `Mark ${what} as consumed?${repTxt} This closes the request.`;
-  if (rep) return `Send ${route === 'repair' ? 'the part for repair' : 'the part back'} and a replacement (SN ${normSN(d.repSn)}) to ${j.techName}?`;
+  if (rep) return `Send ${route === 'repair' ? 'the part for repair' : 'the part back'} and a replacement (${repSnTxt}) to ${j.techName}?`;
   return null;
 }
 async function stockRoute(id, d) {
@@ -3179,22 +3206,23 @@ async function stockRoute(id, d) {
   });
 }
 /* Stock sends a fresh part of the same kind straight to the engineer (no second Team Leader approval): taken from the
-   inventory when that serial number is in stock, otherwise sent as a part not in the inventory. Always carries a serial number. */
+   inventory when that serial number is in stock, otherwise sent as a part not in the inventory. It carries a serial number,
+   or No SN (17 Dec 2026): then one is taken from that part's stock without serial numbers at the hub Stock chose, if any. */
 async function sendReplacement(j, d, me, now, repId) {
-  const pn = normPN(j.ret.pn), sn = normSN(d.repSn);
-  const inv = LINES.find(l => HUBS.includes(l.loc) && normPN(l.pn) === pn && normSN(l.sn) === sn);
+  const pn = normPN(j.ret.pn), noSn = d.repNosn === 'yes', sn = noSn ? '' : normSN(d.repSn), hub = HUBS.includes(d.repFrom) ? d.repFrom : jobHub(j);
+  const inv = noSn ? LINES.find(l => l.loc === hub && normPN(l.pn) === pn && !l.sn && qtyOf(l) >= 1) : LINES.find(l => HUBS.includes(l.loc) && normPN(l.pn) === pn && normSN(l.sn) === sn);
   let from, cond;
   if (inv) { const t = await takeLine(inv.key, 1, inv.loc); from = t.from; cond = t.cond || 'New'; }
-  else { from = HUBS.includes(d.repFrom) ? d.repFrom : jobHub(j); cond = 'Not in inventory'; }
-  const item = { pn, name: j.ret.name || j.desc || partName(pn), sn, qty: 1, from, cond, price: +part(pn).price || 0 }, dv = deliveryOf(d, j.techName);
+  else { from = hub; cond = 'Not in inventory'; }
+  const item = Object.assign({ pn, name: j.ret.name || j.desc || partName(pn), sn, qty: 1, from, cond, price: +part(pn).price || 0 }, noSn ? { noSn: true } : {}), dv = deliveryOf(d, j.techName);
   const rep = Object.assign(cleanCopy(j), {
     id: repId, type: 'req', forVan: false, pn, desc: j.ret.name || j.desc || partName(pn), qty: 1, qtyApproved: 1, unit: item.price, note: '', grp: '',
     replacementFor: j.id, parent: '', backorder: false, split: false, status: 'DISPATCHED', open: true, createdAt: now, updatedAt: now, updatedBy: me.name, use: null, ret: null, tl: j.tl || null,
-    dispatch: Object.assign({ by: me.name, at: now, items: [item], sn, from, ref: 'REP-' + j.id.slice(-6) }, dv),
-    history: [{ at: now, by: me.name, role: 'Stock', action: dv.delivery === 'collect' ? 'Replacement ready to collect' : 'Replacement sent', note: `${pn} SN ${sn} to ${j.techName} (replaces faulty part from ${j.id}) · ${dv.courier}` }]
+    dispatch: Object.assign({ by: me.name, at: now, items: [item], sn: sn || 'No SN', from, ref: 'REP-' + j.id.slice(-6) }, dv),
+    history: [{ at: now, by: me.name, role: 'Stock', action: dv.delivery === 'collect' ? 'Replacement ready to collect' : 'Replacement sent', note: `${pn} ${sn ? 'SN ' + sn : 'No SN'} to ${j.techName} (replaces faulty part from ${j.id}) · ${dv.courier}` }]
   });
   await saveJob(rep);
-  log({ t: 'Replacement dispatched', pn, sn, qty: 1, from, to: j.techName, ref: repId });
+  log(Object.assign({ t: 'Replacement dispatched', pn, sn, qty: 1, from, to: j.techName, ref: repId }, noSn ? { note: 'No SN' } : {}));
   return repId;
 }
 /* ---------- Workshop: add a part to repair (16 Nov 2026) ----------
@@ -3687,7 +3715,7 @@ function checkVanRecord(j, d) {
   if (!avail.length) throw E(`${j.pn} is no longer in your van. Cancel this and ask for the part instead.`);
   if (!l) throw E(`Pick the ${j.pn} you installed.`);
   if (qtyOf(l) < need) throw E(l.sn ? `${need} are approved: pick bulk stock, or ask the Team Leader again for one part.` : `You have only ${qtyOf(l)} in your van, ${need} approved.`);
-  if (l.sn) { const r = normSN(d.rsn); if (!r) throw E('Enter the serial number of the defective part you removed.'); if (r === normSN(l.sn)) throw E('The removed serial number must differ from the one you installed.'); }
+  if (l.sn && d.rnosn !== 'yes') { const r = normSN(d.rsn); if (!r) throw E('Enter the serial number of the defective part you removed, or tap No SN.'); if (r === normSN(l.sn)) throw E('The removed serial number must differ from the one you installed.'); }
   if (!(d.photos && d.photos.length)) throw E('Add a photo of the part before you save.');
   return { l, n: need };
 }
@@ -3695,15 +3723,16 @@ async function vanRecordUse(id, d) {
   const job = await jobStep(id, 'VAN_OK', 'TECH', async (j, me) => {
     const { l, n } = checkVanRecord(normJob(j), d);
     const [t] = await takeMany([{ key: l.key, qty: n, loc: vanLoc(me.id) }]);
-    const now = Date.now(), rsn = normSN(d.rsn), rpn = normPN(d.rpn) || t.pn, note = (d.note || '').trim();
-    const doc = nextDoc(j, me, 'RETURN', 'Used from van stock', `${t.pn} ${t.sn ? 'SN ' + t.sn : '× ' + n} on ${j.scn} · ${j.machine}${rsn ? ' · removed SN ' + rsn : ''}${note ? ' · ' + note : ''}`, {
+    const noSn = !!t.sn && d.rnosn === 'yes';   /* No SN (17 Dec 2026): the removed part has no serial number */
+    const now = Date.now(), rsn = noSn ? '' : normSN(d.rsn), rpn = normPN(d.rpn) || t.pn, note = (d.note || '').trim();
+    const doc = nextDoc(j, me, 'RETURN', 'Used from van stock', `${t.pn} ${t.sn ? 'SN ' + t.sn : '× ' + n} on ${j.scn} · ${j.machine}${rsn ? ' · removed SN ' + rsn : noSn ? ' · removed part: No SN' : ''}${note ? ' · ' + note : ''}`, {
       receivedAt: now, unit: +t.price || +j.unit || +part(t.pn).price || 0, rcvPhotos: (d.photos || []).slice(0, 3),
       dispatch: { by: me.name, at: now, items: [t], sn: t.sn || 'bulk × ' + n, from: vanLoc(me.id), courier: '', ref: '' },
-      use: { at: now, replaced: true, units: t.sn ? [{ sn: t.sn, used: true, removedPn: rpn, removedSn: rsn }] : [{ bulk: true, qty: n, used: n }], removedPn: rpn, removedSn: rsn, note },
-      ret: { type: 'defective', pn: rpn, sn: rsn, qty: n, name: t.name || j.desc, due: now + returnDays(jobHub(j)) * DAY } });
+      use: Object.assign({ at: now, replaced: true, units: t.sn ? [Object.assign({ sn: t.sn, used: true, removedPn: rpn, removedSn: rsn }, noSn ? { removedNoSn: true } : {})] : [{ bulk: true, qty: n, used: n }], removedPn: rpn, removedSn: rsn, note }, noSn ? { removedNoSn: true } : {}),
+      ret: Object.assign({ type: 'defective', pn: rpn, sn: rsn, qty: n, name: t.name || j.desc, due: now + returnDays(jobHub(j)) * DAY }, noSn ? { noSn: true } : {}) });
     try { await saveJob(doc); } catch (e) { await putBack([t]); throw e; }
     log({ t: 'Installed from van stock', pn: t.pn, sn: t.sn, qty: n, from: vanLoc(me.id), to: j.machine, ref: id });
-    log({ t: 'Removed from machine', pn: rpn, sn: rsn, qty: n, from: j.machine, to: me.name, ref: id });
+    log(Object.assign({ t: 'Removed from machine', pn: rpn, sn: rsn, qty: n, from: j.machine, to: me.name, ref: id }, noSn ? { note: 'No SN' } : {}));
     return doc;
   });
   const rep = await autoRep(job.techId, job.techName, job.pn);   /* restock the van if it is now below the minimum */
@@ -4392,7 +4421,7 @@ function ccInfo(j) {
   if (isSvc(j)) return Object.assign(jobInfo(j, ME()), { mine: false, tone: j.status === 'CLOSED' ? 'ok' : '', step: stChip(j) });
   const r = j.ret;
   return { s: 'job', id: j.id, req: j.id, mine: false, late: false, tone: r.noReturn ? 'warn' : 'ok', urgent: false, when: +r.dnAt || j.updatedAt, icon: r.noReturn ? 'pin' : 'ret',
-    title: r.name || j.desc || partName(r.pn) || 'Part', pn: r.pn, pnTag: true, qty: r.sn ? 'SN ' + r.sn : '× ' + (r.qty || 1), who: j.techName || '',
+    title: r.name || j.desc || partName(r.pn) || 'Part', pn: r.pn, pnTag: true, qty: retSnTxt(r), who: j.techName || '',
     step: `<span class="pill">${r.noReturn ? 'No return · left with the customer' : 'Sent to Stock'}</span>`, flags: '' };
 }
 function ccRow(j) {
@@ -4401,7 +4430,7 @@ function ccRow(j) {
   return `<button class="jcard" data-a="sheet" data-s="job" data-id="${esc(j.id)}">
     <span class="j-ic ${r.noReturn ? 't-warn' : 't-ok'}">${ic(r.noReturn ? 'pin' : 'ret')}</span>
     <span class="j-main"><span class="j-t1"><b>${esc(title)}</b><span class="when">${rel(+r.dnAt || j.updatedAt)}</span></span>
-      <span class="j-t2">${tag(r.pn)}<span class="num">${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</span><span>· ${esc(j.techName || '')}</span></span>
+      <span class="j-t2">${tag(r.pn)}<span class="num">${esc(retSnTxt(r))}</span><span>· ${esc(j.techName || '')}</span></span>
       <span class="j-t3"><span class="pill">${r.noReturn ? 'No return · left with the customer' : 'Sent to Stock'}</span><span class="mono">${esc(j.machine || '–')} · ${esc(j.scn || '–')}</span></span></span>
   </button>`;
 }
@@ -4662,7 +4691,14 @@ function hubSeg(d, k, except) {
 /* the hub an engineer's parts usually come from: their recent dispatches */
 function usualHub(techId) { const c = {}; for (const j of JOBS) if (j.techId === techId && j.dispatch && HUBS.includes(j.dispatch.from)) c[j.dispatch.from] = (c[j.dispatch.from] || 0) + 1; const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (best) return best[0]; const a = ACC(techId); return a && HUBS.includes(a.hub) ? a.hub : null; }
 function availText(pn) { const a = HUBS.map(h => `${h} ${qtyAt(h, pn)}`); const me = ME(); if (me && me.role === 'TECH') a.push(`${qtyAt(vanLoc(me.id), pn)} in your van`); return a.join(' · '); }
-const itemTxt = t => `${t.sn ? 'SN ' + t.sn : 'bulk × ' + t.qty}`;
+/* the removed (defective) part: its part number and serial number, or No SN when it has none (17 Dec 2026).
+   k: the key start ('u0_r' gives u0_rpn, u0_rsn, u0_rnosn; 'r' gives rpn, rsn, rnosn) */
+function removedFields(d, k, pn) {
+  if (d[k + 'nosn'] !== 'yes') d[k + 'nosn'] = 'no';
+  const no = d[k + 'nosn'] === 'yes';
+  return `${fld('Serial number of the removed part', segBtns(d, k + 'nosn', [['no', 'Has SN'], ['yes', 'No SN']]))}<div class="two">${inp(d, k + 'pn', 'Removed PN', pn, { mono: true })}${no ? '' : inp(d, k + 'sn', 'Removed SN *', 'Defective part SN', { mono: true })}</div>${no ? '<span class="hint">The removed part has no serial number. It goes back as No SN.</span>' : ''}`;
+}
+const itemTxt = t => t.sn ? 'SN ' + t.sn : t.noSn ? noSnTxt(t.qty) : 'bulk × ' + t.qty;
 const jobLink = id => `<button class="linkbtn mono" data-a="sheet" data-s="job" data-id="${esc(id)}">${esc(id)}</button>`;
 
 /* ---------- request / restock / van-use panel ---------- */
@@ -4694,10 +4730,10 @@ SH.job = (d, p) => {
       j.charge && ['Chargeable case', `${j.charge.on ? 'Marked' : 'Removed'} by ${esc(j.charge.by)}, ${fmtDT(j.charge.at)}${j.charge.note ? ': ' + esc(j.charge.note) : ''}`],
       j.dispatch && ['Sent', `${esc((j.dispatch.items || []).map(itemTxt).join(', ') || j.dispatch.sn)} · ${esc(isVan(j.dispatch.from) ? 'van stock' : j.dispatch.from)}${j.dispatch.courier ? ' · ' + esc(j.dispatch.courier) : ''}${j.dispatch.ref ? ' · ' + esc(j.dispatch.ref) : ''}`],
       (j.backorders || []).length && ['Back-orders', j.backorders.map(jobLink).join(' ')], (j.splits || []).length && ['Separate returns', j.splits.map(jobLink).join(' ')],
-      j.use && j.use.units && j.use.units.some(u => u.removedSn) && ['Removed from machine', j.use.units.filter(u => u.removedSn).map(u => `${esc(u.removedPn)} <span class="mono">SN ${esc(u.removedSn)}</span>`).join('<br>')],
+      j.use && j.use.units && j.use.units.some(u => u.removedSn || u.removedNoSn) && ['Removed from machine', j.use.units.filter(u => u.removedSn || u.removedNoSn).map(u => `${esc(u.removedPn)} ${u.removedSn ? `<span class="mono">SN ${esc(u.removedSn)}</span>` : 'No SN'}`).join('<br>')],
       j.toCust && ['Sent to the customer', `${esc(j.toCust.courier || '')} · ${esc(j.toCust.by || '')}, ${fmtDT(j.toCust.at)}${j.toCust.note ? ' · ' + esc(j.toCust.note) : ''}`],
       j.type === 'wsadd' && [isCustPart(j) ? 'Customer part' : 'Workshop part', `${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : '× ' + (r.qty || 1)} · ${isCustPart(j) ? 'customer' : 'from'} ${esc((j.src || {}).from || '')}${(j.src || {}).note ? ' · ' + esc(j.src.note) : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}`],
-      r.type && j.type !== 'wsadd' && ['Return', `${r.type === 'defective' ? 'Defective' : 'Unused'} ${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : '× ' + (r.qty || 1)}${r.snWas ? ` (corrected from ${esc(r.snWas)})` : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}${r.pnExpected || r.snExpected ? ` (expected ${esc([r.pnExpected, r.snExpected ? 'SN ' + r.snExpected : ''].filter(Boolean).join(' '))}${r.diffWhy ? ': ' + esc(r.diffWhy) : ''})` : ''}${j.status === 'RETURN' ? ' · ' + esc(dueText(retDue(j))) : ''}${r.shippedAt && viaTxt(r) ? ' · sent ' + esc(viaTxt(r)) : ''}${r.collectedAt ? ` · collected from the courier by ${esc(r.collectedBy || DRIVER_NAME)}, ${fmtDT(r.collectedAt)}` : ''}${r.missing ? `<br><b class="bad-t">Missing: ${esc(r.missing)}</b>` : ''}${r.damage ? `<br><b class="bad-t">Damaged: ${esc(r.damage)}</b>` : ''}`],
+      r.type && j.type !== 'wsadd' && ['Return', `${r.type === 'defective' ? 'Defective' : 'Unused'} ${esc(r.pn)} ${r.sn ? `<span class="mono">SN ${esc(r.sn)}</span>` : esc(retSnTxt(r))}${r.snWas ? ` (corrected from ${esc(r.snWas)})` : ''}${r.backWas ? ` (Stock changed it from ${esc(r.backWas.pn)}${r.backWas.sn ? ' SN ' + esc(r.backWas.sn) : ''}: ${esc(r.backWas.why || '')})` : ''}${r.pnExpected || r.snExpected ? ` (expected ${esc([r.pnExpected, r.snExpected ? 'SN ' + r.snExpected : ''].filter(Boolean).join(' '))}${r.diffWhy ? ': ' + esc(r.diffWhy) : ''})` : ''}${j.status === 'RETURN' ? ' · ' + esc(dueText(retDue(j))) : ''}${r.shippedAt && viaTxt(r) ? ' · sent ' + esc(viaTxt(r)) : ''}${r.collectedAt ? ` · collected from the courier by ${esc(r.collectedBy || DRIVER_NAME)}, ${fmtDT(r.collectedAt)}` : ''}${r.missing ? `<br><b class="bad-t">Missing: ${esc(r.missing)}</b>` : ''}${r.damage ? `<br><b class="bad-t">Damaged: ${esc(r.damage)}</b>` : ''}`],
       r.noReturn && ['No return', `Left with the customer (cash charge)${r.dnBy ? ' · ' + esc(r.dnBy) : ''}${r.dnAt ? ', ' + fmtDT(r.dnAt) : ''}`],
       r.issue && ['Issue', esc(r.issue)],
       r.logs && ['Logs', safeLink(r.logs) ? `<a href="${esc(safeLink(r.logs))}" target="_blank" rel="noopener noreferrer">Open the logs</a> <span class="t3">${esc(r.logs.length > 60 ? r.logs.slice(0, 57) + '…' : r.logs)}</span>` : esc(r.logs)],
@@ -4849,7 +4885,7 @@ function altForm(j, me, d) {
     }
     case 'askmain': return { title: 'Ask the Muscat Main Hub', form: box(`<p style="margin:0">The part isn’t on the shelf at ${esc(HUB_NAME[j.hub] || j.hub)}? Then Stock at the Muscat Main Hub sends <b>${esc(j.pn)} × ${j.qtyApproved || j.qty}</b> to you instead, like any other request.</p>${area(d, 'anote', 'Note (optional)', 'e.g. Shelf empty, or the part there is damaged')}`), op: { label: 'Ask the Muscat Main Hub', run: () => techAskMain(j.id, d), ok: 'Sent to Stock at the Muscat Main Hub' } };
     case 'withdraw': return { title: 'Withdraw approval', form: box(`<p style="margin:0">${j.type === 'van' ? 'The engineer has not used this part yet.' : 'Stock has not sent this part yet.'} Withdrawing closes the ${j.type === 'rep' ? 'restock' : 'request'} as rejected, and the engineer sees your reason.</p>${area(d, 'wnote', 'Why are you withdrawing it? (required)', 'e.g. Customer replaced the machine')}`), op: { label: 'Withdraw approval', cls: 'danger', danger: true, yes: 'Yes, withdraw', check: () => checkWithdraw(j, d), run: () => tlWithdraw(j.id, d), ok: 'Approval withdrawn' } };
-    case 'fixsn': return { title: 'Correct serial number', form: box(`<p style="margin:0">Current serial number of the part you are returning: <b class="mono">${esc(j.ret.sn || '(none)')}</b></p>${inp(d, 'fsn', 'Correct serial number *', 'As printed on the part', { mono: true })}${inp(d, 'fwhy', 'Why is it changing? *', 'e.g. Typing mistake')}<span class="hint">The old value is kept in the history and the inventory log.</span>`), op: { label: 'Save correction', run: () => techFixSn(j.id, d), stay: true, ok: 'Serial number corrected' } };
+    case 'fixsn': return { title: 'Correct serial number', form: box(`<p style="margin:0">Current serial number of the part you are returning: <b class="mono">${esc(j.ret.sn || (j.ret.noSn ? 'No SN' : '(none)'))}</b></p>${inp(d, 'fsn', 'Correct serial number *', 'As printed on the part', { mono: true })}${inp(d, 'fwhy', 'Why is it changing? *', 'e.g. Typing mistake')}<span class="hint">The old value is kept in the history and the inventory log.</span>`), op: { label: 'Save correction', run: () => techFixSn(j.id, d), stay: true, ok: 'Serial number corrected' } };
     case 'scrap': if (isCustPart(j)) return { title: 'Can’t be repaired', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? It is ${esc(j.customer)}’s part: it goes to Stock, who sends it back to the customer unrepaired.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Send to Stock', danger: true, yes: 'Yes, send it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Sent to Stock, to go back to the customer' } };
       return { title: 'Scrap the part', form: box(`<p style="margin:0">Can’t repair <b class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</b>? Scrap it here. It goes to the scrap pool (its good pieces can be used in other repairs) and the request closes.</p>${area(d, 'sreason', 'Why can’t it be repaired? *', 'e.g. Main board burnt, no spare available')}${wsParts(j).length ? `<span class="hint">Spare parts already used (${money(sum(wsParts(j), p => +p.cost || 0))}) stay on the repair cost.</span>` : ''}`), op: { label: 'Scrap part', cls: 'danger', danger: true, yes: 'Yes, scrap it', check: () => checkScrap(j, d), run: () => wsScrap(j.id, d), ok: 'Scrapped. The part is in the scrap pool.' } };
     case 'undo': return undoForm(j, d);
@@ -4904,12 +4940,16 @@ function actionForm(j, me, d) {
       const send = Math.min(need, sum(d.items.map(k => av.find(l => l.key === k)), qtyOf));
       let leftC = need, bulkNeed = 0;
       for (const k of d.items) { if (leftC <= 0) break; const l = av.find(x => x.key === k); if (!l) continue; const n = Math.min(qtyOf(l), leftC); if (!l.sn) bulkNeed += n; leftC -= n; }
-      const snBox = bulkNeed > 0 ? fld(`Serial numbers for the ${bulkNeed} part${bulkNeed === 1 ? '' : 's'} without one *`, `<textarea class="inp mono" id="f-msns" data-d="msns" placeholder="One per line">${esc(d.msns || '')}</textarea>`, `The stock you picked has no serial number of its own, so type ${bulkNeed === 1 ? 'the serial number' : 'one serial number per part'} here.`, 'f-msns') : '';
+      /* No SN (17 Dec 2026): for parts that have no serial number, Stock taps No SN instead of typing them */
+      if (d.nosn !== 'yes') d.nosn = 'no';
+      const snSeg = fld('Serial number', segBtns(d, 'nosn', [['no', 'Has SN'], ['yes', 'No SN']]), d.nosn === 'yes' ? 'The part has no serial number. It goes without one; the history and the reports show No SN.' : '');
+      const snBox = bulkNeed > 0 ? snSeg + (d.nosn === 'yes' ? '' : fld(`Serial numbers for the ${bulkNeed} part${bulkNeed === 1 ? '' : 's'} without one *`, `<textarea class="inp mono" id="f-msns" data-d="msns" placeholder="One per line">${esc(d.msns || '')}</textarea>`, `The stock you picked has no serial number of its own, so type ${bulkNeed === 1 ? 'the serial number' : 'one serial number per part'} here.`, 'f-msns')) : '';
+      if (d.mqty == null) d.mqty = String(need);
       const who = j.type === 'rep' ? `${j.techName}’s van` : refill ? HUB_NAME[j.to] || j.to : j.techName;
       const pick = av.length
         ? fld(`Pick from inventory (${send} of ${need} selected)`, `<div class="opts">${av.map(l => { const on = d.items.includes(l.key); return `<button class="opt ${on ? 'on' : ''}" aria-pressed="${on}" data-a="togItem" data-id="${esc(l.key)}"><span class="radio"></span><span class="main"><span class="t1">${l.sn ? '<span class="mono">SN ' + esc(l.sn) + '</span>' : 'Bulk × ' + qtyOf(l)}</span><span class="t2">${esc(l.loc)} · ${esc(l.cond || 'New')}${l.bin ? ' · bin ' + esc(l.bin) : ''}</span></span></button>`; }).join('')}</div>`, `Requested from ${esc(HUB_NAME[rh] || rh)}`)
           + (send < need && send > 0 ? `<div class="alert warn"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>Only ${send} of ${need} selected</b><span class="s">${need - send} more become a back-order</span></div></div>` : '') + snBox
-        : `<div class="alert warn"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>${esc(j.pn)} is not in the inventory</b><span class="s">Receive it first, or send it with its serial number without taking it from the inventory</span></div></div>${fld('Sending from', hubSeg(d, 'from'))}${fld('Serial numbers *', `<textarea class="inp mono" id="f-msns" data-d="msns" placeholder="One per line">${esc(d.msns || '')}</textarea>`, `One serial number per part. A part can’t be sent without one; fewer than ${need} makes a back-order for the rest.`, 'f-msns')}`;
+        : `<div class="alert warn"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>${esc(j.pn)} is not in the inventory</b><span class="s">Receive it first, or send it with its serial number without taking it from the inventory</span></div></div>${fld('Sending from', hubSeg(d, 'from'))}${snSeg}${d.nosn === 'yes' ? inp(d, 'mqty', 'How many do you send? *', String(need), { type: 'number', num: true, hint: `1 to ${need}. Fewer than ${need} makes a back-order for the rest.` }) : fld('Serial numbers *', `<textarea class="inp mono" id="f-msns" data-d="msns" placeholder="One per line">${esc(d.msns || '')}</textarea>`, `One serial number per part, or tap No SN if the part has none. Fewer than ${need} makes a back-order for the rest.`, 'f-msns')}`;
       const form = box(`${tmSeg}${tmOk}${refill ? `<div class="autohint">${ic('hub', 'sm')}<span>Refill for ${esc(HUB_NAME[j.to] || j.to)}: ${esc(j.techName)} used ${esc(j.pn)} × ${need} from that hub (${esc(j.refillFor || '')}).</span></div>` : ''}${pick}${inp(d, 'ref', 'Dispatch reference', 'Automatic if empty', { mono: true })}${deliveryField(d, refill ? 'The ' + (HUB_NAME[j.to] || j.to) + ' engineer' : j.techName, true)}<div class="infobox">${ic('truck', 'sm')} For ${esc(who)}${j.type === 'rep' || refill ? '' : `: ${esc(j.site || '')}${j.gps ? ` · <a href="${mapsUrl(j.gps)}" target="_blank" rel="noopener" style="font-weight:600">GPS location</a>` : ''}`}</div>`);
       return { form, op: { label: j.type === 'rep' ? 'Send to van' : refill ? 'Send to the hub' : 'Dispatch', yes: 'Yes, send', check: () => checkDispatch(j, d), run: () => stockDispatch(j.id, d) } };
     }
@@ -4938,7 +4978,7 @@ function actionForm(j, me, d) {
       const l = av.find(x => x.key === d.line), days = daysWord(returnDays(jobHub(j)));
       if (!l) return { form: box(`<div class="alert warn"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>${esc(j.pn)} × ${need} is no longer in your van</b><span class="s">Cancel this (More actions) and ask for the part instead.</span></div></div>`), op: null };
       const pick = fld(`Which ${esc(j.pn)} did you install?`, `<div class="opts">${av.map(x => { const on = x.key === d.line; return `<button class="opt ${on ? 'on' : ''}" aria-pressed="${on}" data-a="set" data-k="line" data-v="${esc(x.key)}"><span class="radio"></span><span class="main"><span class="t1">${x.sn ? '<span class="mono">SN ' + esc(x.sn) + '</span>' : 'Bulk × ' + qtyOf(x)}</span><span class="t2">${esc(x.name || partName(x.pn))}${x.cond && x.cond !== 'New' ? ' · ' + esc(x.cond) : ''}</span></span></button>`; }).join('')}</div>`);
-      return { form: box(`<div class="autohint">${ic('check', 'sm')}<span>Approved by ${esc((j.tl && j.tl.by) || 'the Team Leader')}: use <b>${esc(j.pn)} × ${need}</b> from your van on <span class="mono">${esc(j.scn)}</span>.</span></div>${pick}${l.sn ? `<div class="two">${inp(d, 'rpn', 'Removed PN', j.pn, { mono: true })}${inp(d, 'rsn', 'Removed SN *', 'Defective part SN', { mono: true })}</div>` : ''}${photoField(d, 'photos', 'Photo of the part', true)}<span class="hint">Return the removed part${need === 1 ? '' : 's'} within ${days}</span>${area(d, 'note', 'Note', 'What you found and fixed')}`),
+      return { form: box(`<div class="autohint">${ic('check', 'sm')}<span>Approved by ${esc((j.tl && j.tl.by) || 'the Team Leader')}: use <b>${esc(j.pn)} × ${need}</b> from your van on <span class="mono">${esc(j.scn)}</span>.</span></div>${pick}${l.sn ? removedFields(d, 'r', j.pn) : ''}${photoField(d, 'photos', 'Photo of the part', true)}<span class="hint">Return the removed part${need === 1 ? '' : 's'} within ${days}</span>${area(d, 'note', 'Note', 'What you found and fixed')}`),
         op: { label: 'Save', check: () => { checkVanRecord(j, d); return null; }, run: () => vanRecordUse(j.id, d), ok: res => `Recorded. Return the removed part within ${days}.${res.rep ? res.rep.status === 'STOCK' ? ' Auto-Rep asked Stock for ' + res.rep.qty + ' more.' : ' Auto-Rep restock sent to the Team Leader.' : ''}` } };
     }
     case 'REPL_CONF': {   /* the refill reached the outside hub: the engineer puts it on the shelf */
@@ -4951,7 +4991,7 @@ function actionForm(j, me, d) {
         op: { label: 'Handed to the courier', check: () => { rcptOf(d); return null; }, run: () => driverCourier(j.id, d), ok: 'Saved. The part is on the way.' } };
     }
     case 'COUR_DRV': {   /* Courier & driver (16 Dec 2026): Faisal collects the return from the courier and brings it to Stock */
-      return { form: box(`<p style="margin:0">Collect the ${r.type === 'defective' ? 'defective' : 'unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> from the courier <b>${esc(r.company || '')}</b>${r.ref ? ' · <span class="mono">' + esc(r.ref) + '</span>' : ''}. It comes from ${esc(j.techName)} (${esc(HUB_NAME[jobHub(j)] || jobHub(j))}). Then take it to Stock at the Muscat Main Hub.</p>${photoStrip(r.receipt, 'Courier receipt')}`),
+      return { form: box(`<p style="margin:0">Collect the ${r.type === 'defective' ? 'defective' : 'unused'} part <b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b> from the courier <b>${esc(r.company || '')}</b>${r.ref ? ' · <span class="mono">' + esc(r.ref) + '</span>' : ''}. It comes from ${esc(j.techName)} (${esc(HUB_NAME[jobHub(j)] || jobHub(j))}). Then take it to Stock at the Muscat Main Hub.</p>${photoStrip(r.receipt, 'Courier receipt')}`),
         op: { label: 'Collected from the courier', run: () => driverCollect(j.id), ok: 'Saved. Stock confirms when it arrives.' } };
     }
     case 'DISPATCHED': {
@@ -4966,11 +5006,11 @@ function actionForm(j, me, d) {
         if (u.kind === 'sn') {
           const k = 'u' + i + '_out'; if (!d[k]) d[k] = 'used';
           const hb = fromHub(j), hintTxt = d[k] === 'doa' ? `The part was faulty — it goes to ${hb ? 'the Muscat Main Hub' : 'Stock'} as faulty-on-arrival${hb ? ', and your hub is refilled' : ''}.` : d[k] === 'van' ? (kHub ? `It works and goes onto the ${kHub} shelf as stock.` : 'It works and stays in your van as stock.') : d[k] === 'return' ? (hb ? `It works — it goes back on the ${HUB_NAME[j.hub] || j.hub} shelf.` : 'It works — send it back to Stock.') : '';
-          return `<div class="unit"><div class="uh">${h}${tag(u.pn)} <span class="mono">SN ${esc(u.sn)}</span></div>${segBtns(d, k, hb ? [['used', 'Installed'], ['doa', 'Arrived faulty'], ['return', 'Not used · back to hub']] : [['used', 'Installed'], ['doa', 'Arrived faulty'], ['van', keepL], ['return', 'Return unused']])}${d[k] === 'used' ? `<div class="two">${inp(d, 'u' + i + '_rpn', 'Removed PN', u.pn, { mono: true })}${inp(d, 'u' + i + '_rsn', 'Removed SN *', 'Defective part SN', { mono: true })}</div>` : `<span class="hint">${hintTxt}</span>`}</div>`;
+          return `<div class="unit"><div class="uh">${h}${tag(u.pn)} <span class="mono">SN ${esc(u.sn)}</span></div>${segBtns(d, k, hb ? [['used', 'Installed'], ['doa', 'Arrived faulty'], ['return', 'Not used · back to hub']] : [['used', 'Installed'], ['doa', 'Arrived faulty'], ['van', keepL], ['return', 'Return unused']])}${d[k] === 'used' ? removedFields(d, 'u' + i + '_r', u.pn) : `<span class="hint">${hintTxt}</span>`}</div>`;
         }
         const k = 'u' + i + '_n'; if (d[k] == null) d[k] = u.qty;
         const rest = u.qty - d[k], rk = 'u' + i + '_rest'; if (!d[rk]) d[rk] = 'return';
-        return `<div class="unit"><div class="uh">${h}${tag(u.pn)} bulk × ${u.qty}</div>${fld('How many did you use?', stepper(d, k, 0, u.qty, 'Used'), `${d[k]} used${rest ? ` · ${rest} left over` : ''}`)}${rest > 0 ? (fromHub(j) ? `<span class="hint">The ${rest} you didn’t use go back on the ${esc(HUB_NAME[j.hub] || j.hub)} shelf.</span>` : fld('The ones you didn’t use', segBtns(d, rk, [['return', 'Back to Stock'], ['van', keepL]]))) : ''}</div>`;
+        return `<div class="unit"><div class="uh">${h}${tag(u.pn)} ${u.item && u.item.noSn ? 'No SN' : 'bulk'} × ${u.qty}</div>${fld('How many did you use?', stepper(d, k, 0, u.qty, 'Used'), `${d[k]} used${rest ? ` · ${rest} left over` : ''}`)}${rest > 0 ? (fromHub(j) ? `<span class="hint">The ${rest} you didn’t use go back on the ${esc(HUB_NAME[j.hub] || j.hub)} shelf.</span>` : fld('The ones you didn’t use', segBtns(d, rk, [['return', 'Back to Stock'], ['van', keepL]]))) : ''}</div>`;
       }).join('');
       const needPhoto = usePhotoNeeded(j, d);
       return { form: box(`${units}${photoField(d, 'photos', 'Photo of the part', needPhoto)}<span class="hint">Return removed and faulty parts within ${daysWord(returnDays(jobHub(j)))}</span>${area(d, 'note', 'Note', 'What you found and fixed')}`), op: { label: 'Save', check: () => { planUse(j, d); if (usePhotoNeeded(j, d) && !(d.photos && d.photos.length)) throw E('Add a photo of the part before you save (needed when a part arrived faulty or a used part goes back).'); return null; }, run: () => techUse(j.id, d) } };
@@ -4978,7 +5018,7 @@ function actionForm(j, me, d) {
     case 'RETURN': {
       /* cash charge (17 Nov 2026): a replaced part needs the photo of the signed Delivery Note, and can stay with the customer */
       const cc = ccReturn(j); if (cc && !d.ccto) d.ccto = 'stock';
-      const noRet = noReturnOf(j, d), what = `<b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b>`;
+      const noRet = noReturnOf(j, d), what = `<b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b>`;
       const intro = noRet ? `<p style="margin:0">The defective part ${what} stays with the customer. Nothing goes back to Stock and the request closes.</p>`
         : `<p style="margin:0">Send ${r.type === 'defective' ? 'the defective' : 'the unused'} part ${what} to ${isOutHub(j.hub) ? 'Stock at the Muscat Main Hub' : 'Stock'}. ${esc(dueText(retDue(j)))}.</p>`;
       const ccBox = cc ? fld('Cash charge: where does the part go? *', segBtns(d, 'ccto', [['stock', 'Send to Stock'], ['none', 'No return · left with the customer']]), noRet ? 'For a part left on site, e.g. a cash cassette or broken glass. The Service Coordinator gets the details and the Delivery Note photo.' : 'It goes back to Stock as usual. The Service Coordinator also gets the details and the Delivery Note photo.')
@@ -4996,20 +5036,20 @@ function actionForm(j, me, d) {
       const nums = fld(`Part number${one ? ' and serial number' : ''} on the part`, segBtns(d, 'diff', [['no', 'Match'], ['yes', 'Different']]))
         + (d.diff === 'yes' ? inp(d, 'apn', 'Part number on the part *', '', { mono: true }) + (one ? inp(d, 'asn', `Serial number on the part${r.sn ? ' *' : ''}`, 'As printed on the part', { mono: true }) : '')
           + inp(d, 'awhy', 'Why are they different?', 'e.g. The engineer typed the serial number wrongly') + `<span class="hint">The request keeps both the numbers the engineer recorded and the numbers on the part, so the trace stays correct.</span>` : '');
-      return { form: box(`<p style="margin:0">Confirm you received the ${r.type === 'defective' ? 'defective' : 'unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b>${r.courier ? ` (${esc(r.courier)} · ${esc(r.ref || '')})` : ''}.</p>${nums}${issues}`), op: { label: 'Confirm received', check: () => { const c = arrivedChange(j, d); return c ? `Record the part as ${c.pn}${c.sn ? ' SN ' + c.sn : ''}? (${backTxt(c)})` : null; }, run: () => stockReceiveReturn(j.id, d) } };
+      return { form: box(`<p style="margin:0">Confirm you received the ${r.type === 'defective' ? 'defective' : 'unused'} part <b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b>${r.courier ? ` (${esc(r.courier)} · ${esc(r.ref || '')})` : ''}.</p>${nums}${issues}`), op: { label: 'Confirm received', check: () => { const c = arrivedChange(j, d); return c ? `Record the part as ${c.pn}${c.sn ? ' SN ' + c.sn : ''}? (${backTxt(c)})` : null; }, run: () => stockReceiveReturn(j.id, d) } };
     }
     case 'ATHUB': {
       const opts = r.type === 'unused' ? [['stock', 'Back to stock'], ['repair', 'Repair'], ['scrap', 'Scrap']] : [['repair', 'Send to repair'], ['scrap', 'Scrap'], ['consume', 'Consume']];
       if (!d.route) d.route = opts[0][0]; if (!d.hub) d.hub = (j.dispatch && HUBS.includes(j.dispatch.from)) ? j.dispatch.from : myHub();
-      if (!d.replace) d.replace = 'no'; if (!d.repFrom) d.repFrom = (j.dispatch && HUBS.includes(j.dispatch.from)) ? j.dispatch.from : myHub();
+      if (!d.replace) d.replace = 'no'; if (d.repNosn !== 'yes') d.repNosn = 'no'; if (!d.repFrom) d.repFrom = (j.dispatch && HUBS.includes(j.dispatch.from)) ? j.dispatch.from : myHub();
       const repSection = canReplace(j)
         ? fld(`Send ${esc(j.techName)} a replacement?`, segBtns(d, 'replace', [['no', 'No'], ['yes', 'Yes']]), 'A new one of the same part, sent straight to the engineer.')
-          + (d.replace === 'yes' ? `${fld('Replacement sent from', hubSeg(d, 'repFrom'))}${inp(d, 'repSn', 'Serial number of the replacement *', 'As printed on the part', { mono: true, hint: 'If this serial number is in the inventory, it is taken from there.' })}${deliveryField(d, j.techName)}` : '')
+          + (d.replace === 'yes' ? `${fld('Replacement sent from', hubSeg(d, 'repFrom'))}${fld('Serial number', segBtns(d, 'repNosn', [['no', 'Has SN'], ['yes', 'No SN']]))}${d.repNosn === 'yes' ? '<span class="hint">The replacement has no serial number. If that hub has this part without serial numbers, one is taken from there.</span>' : inp(d, 'repSn', 'Serial number of the replacement *', 'As printed on the part', { mono: true, hint: 'If this serial number is in the inventory, it is taken from there.' })}${deliveryField(d, j.techName)}` : '')
         : '';
-      return { form: box(`<p style="margin:0">${r.type === 'defective' ? 'Defective' : 'Unused'} part <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> is at Stock.</p>${segBtns(d, 'route', opts)}${d.route === 'stock' ? fld('Put into', hubSeg(d, 'hub')) + binField(d, 'bin') : ''}${area(d, 'note', 'Note', 'Condition, fault notes')}${repSection}`), op: { label: d.replace === 'yes' && canReplace(j) ? 'Confirm & send replacement' : 'Confirm', cls: ['scrap', 'consume'].includes(d.route) ? 'danger' : '', danger: true, yes: d.route === 'scrap' ? 'Yes, scrap it' : 'Yes, consume it', check: () => checkRoute(j, d), run: () => stockRoute(j.id, d) } };
+      return { form: box(`<p style="margin:0">${r.type === 'defective' ? 'Defective' : 'Unused'} part <b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b> is at Stock.</p>${segBtns(d, 'route', opts)}${d.route === 'stock' ? fld('Put into', hubSeg(d, 'hub')) + binField(d, 'bin') : ''}${area(d, 'note', 'Note', 'Condition, fault notes')}${repSection}`), op: { label: d.replace === 'yes' && canReplace(j) ? 'Confirm & send replacement' : 'Confirm', cls: ['scrap', 'consume'].includes(d.route) ? 'danger' : '', danger: true, yes: d.route === 'scrap' ? 'Yes, scrap it' : 'Yes, consume it', check: () => checkRoute(j, d), run: () => stockRoute(j.id, d) } };
     }
     case 'WORKSHOP':
-      return { form: box(`<p style="margin:0">Confirm the Workshop received <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> arrived.</p>`), op: { label: 'Accept part', run: () => wsAccept(j.id) } };
+      return { form: box(`<p style="margin:0">Confirm the Workshop received <b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b> arrived.</p>`), op: { label: 'Accept part', run: () => wsAccept(j.id) } };
     case 'REPAIRING': {
       const tm = tmState(j);
       const timer = `<div style="display:flex;align-items:center;gap:12px"><span class="lead ${tm === 'running' ? 'ok' : 'warn'}">${ic('clock', 'sm')}</span><div><div class="t3 muted">${tm === 'new' ? 'Repair not started' : tm === 'running' ? 'Repair in progress' : 'Repair paused'}</div><div class="num" style="font-family:var(--font-display);font-size:32px;font-weight:600;line-height:1.1" data-timer="${esc(j.id)}" role="timer">${fmtDur(repairMs(j))}</div></div></div>`;
@@ -5035,7 +5075,7 @@ function actionForm(j, me, d) {
     case 'TO_CUST': {   /* Stock sends a customer's part back to the customer (16 Nov 2026) */
       const ok = j.ws && j.ws.outcome === 'Repaired', why = !ok ? ((j.history || []).slice().reverse().find(h => /Not repairable/.test(h.action)) || {}).note || '' : '';
       const cu = esc(j.customer), hint = d.deliv === 'collect' ? `${cu} collects it from Stock.` : d.deliv === 'driver' ? `Driver: ${DRIVER_NAME}. He takes it to ${cu}.` : d.deliv === 'courier' ? `A courier takes it to ${cu}. Add the courier company and a photo of the receipt.` : 'Required: by driver, the customer collects it, or by courier.';
-      return { form: box(`<p style="margin:0">${ok ? 'Repaired' : '<b>Not repaired</b>'} customer part <b class="mono">${esc(j.ret.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> for <b>${esc(j.customer)}</b>${j.custRef ? ' · ref ' + esc(j.custRef) : ''}.${why ? ' Workshop: ' + esc(why) : ''}</p>
+      return { form: box(`<p style="margin:0">${ok ? 'Repaired' : '<b>Not repaired</b>'} customer part <b class="mono">${esc(j.ret.pn)} ${esc(retSnTxt(r))}</b> for <b>${esc(j.customer)}</b>${j.custRef ? ' · ref ' + esc(j.custRef) : ''}.${why ? ' Workshop: ' + esc(why) : ''}</p>
         ${fld('Delivery method *', segBtns(d, 'deliv', DELIVERY_CUST), hint)}${d.deliv === 'courier' ? courierFields(d) : ''}${area(d, 'cnote', 'Note', 'Optional · e.g. handed to the branch')}`),
         op: { label: 'Send to the customer', check: () => checkToCust(j, d), run: () => stockToCustomer(j.id, d), ok: 'Sent to the customer' } };
     }
@@ -5043,7 +5083,7 @@ function actionForm(j, me, d) {
       if (!d.hub) d.hub = (j.dispatch && HUBS.includes(j.dispatch.from)) ? j.dispatch.from : myHub();
       if (d.bpn == null) d.bpn = r.pn || ''; if (r.sn && d.bsn == null) d.bsn = r.sn;
       /* Stock can change the part number and serial number of the repaired part (15 Nov 2026) */
-      return { form: box(`<p style="margin:0">Workshop repaired <b class="mono">${esc(r.pn)} ${r.sn ? 'SN ' + esc(r.sn) : '× ' + (r.qty || 1)}</b> for ${money((j.ws || {}).total)}. </p>${fld('Put into', hubSeg(d, 'hub'))}${binField(d, 'bin')}
+      return { form: box(`<p style="margin:0">Workshop repaired <b class="mono">${esc(r.pn)} ${esc(retSnTxt(r))}</b> for ${money((j.ws || {}).total)}. </p>${fld('Put into', hubSeg(d, 'hub'))}${binField(d, 'bin')}
         ${inp(d, 'bpn', 'Part number *', '', { mono: true })}${r.sn ? inp(d, 'bsn', 'Serial number *', 'As printed on the part', { mono: true }) : ''}
         ${inp(d, 'bwhy', 'Why do they change?', 'e.g. The Workshop changed the board: new part number')}<span class="hint">Change the part number${r.sn ? ' or serial number' : ''} only if the part that came back has another one. Then write why. The history and the inventory log keep the old ${r.sn ? 'numbers' : 'number'}.</span>`),
         op: { label: 'Back in stock', cls: 'ok', check: () => { if (!binTxt(d.bin)) throw E(BIN_MSG); const c = backChange(j, d); return c ? `Put it into stock as ${c.pn}${c.sn ? ' SN ' + c.sn : ''}? (${backTxt(c)})` : null; }, run: () => stockBackInStock(j.id, d), ok: 'Back in stock and added to the inventory' } };
@@ -6578,7 +6618,7 @@ function repDash() {
 function retProblemsCard(r) {
   const list = JOBS.filter(j => j.ret && j.ret.hubAt && retProblems(j.ret).length && (!r || inPer(r, j.ret.hubAt))).sort((a, b) => b.ret.hubAt - a.ret.hubAt);
   const chips = r => [r.pnExpected ? `<span class="chip warn">Part number mismatch</span>` : '', r.snExpected ? `<span class="chip warn">Serial number mismatch</span>` : '', r.missing ? `<span class="chip bad">Missing</span>` : '', r.damage ? `<span class="chip bad">Damaged</span>` : ''].join(' ');
-  const rows = list.slice(0, 100).map(j => `<tr class="flag" data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : ''}</td><td>${chips(j.ret)}<div class="t3">${esc(retProblems(j.ret).join(' · '))}</div></td><td>${esc(j.techName)}</td><td>${esc(fmtDT(j.ret.hubAt))}</td><td class="mono">${esc(j.id)}</td><td>${esc(j.ret.hubBy || '')}</td></tr>`);
+  const rows = list.slice(0, 100).map(j => `<tr class="flag" data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td class="mono">${esc(j.ret.pn)}${j.ret.sn ? ' SN ' + esc(j.ret.sn) : j.ret.noSn ? ' No SN' : ''}</td><td>${chips(j.ret)}<div class="t3">${esc(retProblems(j.ret).join(' · '))}</div></td><td>${esc(j.techName)}</td><td>${esc(fmtDT(j.ret.hubAt))}</td><td class="mono">${esc(j.id)}</td><td>${esc(j.ret.hubBy || '')}</td></tr>`);
   return `<div class="card">${cardH('Received with a problem', list.length ? `${list.length}` : '')}
     ${tbl(['Part', 'Problem', 'Engineer', 'At Stock', 'Request', 'Received by'], rows, 'No return arrived with a wrong part number or serial number, a missing component or damage.')}</div>`;
 }
@@ -6723,9 +6763,9 @@ const spioIn = j => (j.ret && +j.ret.hubAt) || 0;
 const spioIs = j => (j.type === 'req' && !j.forVan && !j.forHub) || j.type === 'van';
 function spioCells(j) {
   const d = j.dispatch || {}, its = d.items || [], r = j.ret || {}, pn = (its[0] || {}).pn || j.pn;
-  const sns = its.map(t => t.sn).filter(Boolean);
-  return [pn, j.desc || partName(pn) || '', sns.length ? sns.join(', ') : '× ' + jobQty(j), fmtD(spioOut(j)), r.noReturn ? 'No return' : fmtD(spioIn(j)),
-    j.ret ? (r.sn || (r.noReturn ? '' : '× ' + (r.qty || 1))) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || ''];
+  const sns = its.map(t => t.sn).filter(Boolean), noSn = its.some(t => t.noSn);   /* No SN (17 Dec 2026) */
+  return [pn, j.desc || partName(pn) || '', sns.length ? sns.join(', ') + (noSn ? ', No SN' : '') : noSn ? noSnTxt(jobQty(j)) : '× ' + jobQty(j), fmtD(spioOut(j)), r.noReturn ? 'No return' : fmtD(spioIn(j)),
+    j.ret ? (r.sn || (r.noReturn ? '' : r.noSn ? noSnTxt(r.qty || 1) : '× ' + (r.qty || 1))) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || ''];
 }
 function spioRows(jobs) {
   const r = wspRange('sioMode'), hub = sioHub(), q = String(UI.sioq || '').trim().toLowerCase(), inR = t => t >= r.start && t < r.end;
@@ -6775,7 +6815,8 @@ const FOC_HEAD = ['Tagged on', 'Part Number', 'Description', 'Serial No', 'Custo
 const FOC_SHOW = [0, 1, 2, 3, 4, 6, 7, 9, 10, 11];   /* the columns on screen; the Excel file has them all */
 function focCells(j) {
   const f = j.foc || {}, pn = focPn(j), sns = ((j.dispatch && j.dispatch.items) || []).map(x => x.sn).filter(Boolean);
-  const sn = j.ret && j.ret.sn ? j.ret.sn : sns.length ? sns.join(', ') : '× ' + jobQty(j);
+  const noSn = ((j.dispatch && j.dispatch.items) || []).some(x => x.noSn);
+  const sn = j.ret && j.ret.sn ? j.ret.sn : j.ret && j.ret.noSn ? 'No SN' : sns.length ? sns.join(', ') : noSn ? 'No SN' : '× ' + jobQty(j);
   return [fmtD(f.at), pn, (j.ws && j.ws.partName) || (j.ret && j.ret.name) || j.desc || partName(pn) || '', sn, j.customer || '', j.site || '', j.machine || '', j.techName || j.byName || '', j.scn || '', focValue(j), f.by || '', f.note || '', j.id];
 }
 const focRows = (jobs, r) => jobs.filter(j => j.foc && (!r || (+j.foc.at >= r.start && +j.foc.at < r.end))).sort((a, b) => b.foc.at - a.foc.at);
@@ -6864,12 +6905,12 @@ async function retXl() {
   const r = wspRange('retMode'), jobs = await allJobs(), R = returnsData(jobs, 0, r), now = R.now;
   const state = j => j.status === 'COUR_DRV' ? 'With the courier · driver to collect' : j.status === 'RETURNING' ? 'On the way to Stock' : retDue(j) < now ? 'Overdue' : retDue(j) - now < DAY ? 'Due within 24 h' : 'On time';
   const out = R.out.slice().sort((a, b) => (RET_GOING.includes(a.status) - RET_GOING.includes(b.status)) || (retDue(a) - retDue(b)))
-    .map(j => [j.id, j.techName || '', HUB_NAME[jobHub(j)] || jobHub(j), j.ret.pn || '', j.ret.sn || '', j.ret.qty || 1, isoDT(j.use && j.use.at), isoDT(retDue(j)), state(j), isLate(j) ? durDH(now - retDue(j)) : '']);
+    .map(j => [j.id, j.techName || '', HUB_NAME[jobHub(j)] || jobHub(j), j.ret.pn || '', snCell(j.ret), j.ret.qty || 1, isoDT(j.use && j.use.at), isoDT(retDue(j)), state(j), isLate(j) ? durDH(now - retDue(j)) : '']);
   const engRows = R.engineers.map(e => [e.name, HUB_NAME[e.hub] || e.hub, e.n, e.late, e.late ? durDH(e.worst) : 'On time']);
   const prob = jobs.filter(j => j.ret && j.ret.hubAt && retProblems(j.ret).length && inPer(r, j.ret.hubAt)).sort((a, b) => b.ret.hubAt - a.ret.hubAt)
-    .map(j => [j.ret.pn || '', j.ret.sn || '', retProblems(j.ret).join(' · '), j.techName || '', isoDT(j.ret.hubAt), j.id, j.ret.hubBy || '']);
+    .map(j => [j.ret.pn || '', snCell(j.ret), retProblems(j.ret).join(' · '), j.techName || '', isoDT(j.ret.hubAt), j.id, j.ret.hubBy || '']);
   const done = jobs.filter(j => j.ret && j.ret.shippedAt && j.use && j.use.at && inPer(r, j.ret.shippedAt)).sort((a, b) => b.ret.shippedAt - a.ret.shippedAt)
-    .map(j => [j.id, j.techName || '', HUB_NAME[jobHub(j)] || jobHub(j), j.ret.pn || '', j.ret.sn || '', j.ret.qty || 1, isoDT(j.use.at), isoDT(j.ret.shippedAt), xlHrs(j.ret.shippedAt - j.use.at), j.ret.shippedAt <= j.use.at + returnDays(jobHub(j)) * DAY ? 'Yes' : 'No']);
+    .map(j => [j.id, j.techName || '', HUB_NAME[jobHub(j)] || jobHub(j), j.ret.pn || '', snCell(j.ret), j.ret.qty || 1, isoDT(j.use.at), isoDT(j.ret.shippedAt), xlHrs(j.ret.shippedAt - j.use.at), j.ret.shippedAt <= j.use.at + returnDays(jobHub(j)) * DAY ? 'Yes' : 'No']);
   return [`SPMS-returns-${perFile(r)}.xlsx`, [
     ['Summary', ['What', 'Value'], [['Returns done in', perText(r)], ['Average time to return (hours)', xlHrs(R.avg)], ['Sent back on time (%)', R.onTime == null ? '' : Math.round(R.onTime * 100)], ['Not back yet (units, now)', R.notBack], ['Overdue (now)', R.late.length], ['Made', isoDT(Date.now())]], BOX],
     ['Not yet at Stock', ['Request', 'Engineer', 'Hub', 'Part number', 'Serial number', 'Qty', 'Installed', 'Due', 'State', 'Late by'], out, BOX],
@@ -6918,7 +6959,7 @@ async function costXl() {
   const by = key => groupSum(rs, j => key(j) || '(not recorded)', j => j.ws.total).map(([k, v]) => [k, rs.filter(j => (key(j) || '(not recorded)') === k).length, r3(v)]);
   const H = name => [name, 'Repairs', 'Total OMR'];
   return [`SPMS-repair-cost-${perFile(r)}.xlsx`, [
-    ['Repairs', ['Finished', 'Request', 'Part number', 'Serial number', 'Customer', 'Model', 'Hours', 'Labour OMR', 'Parts OMR', 'Total OMR', 'Outcome'], rs.map(j => [isoDT(j.ws.doneAt), j.id, (j.ret && j.ret.pn) || j.pn, (j.ret && j.ret.sn) || '', j.customer || '', j.model || '', j.ws.hours, j.ws.labour, j.ws.matCost, j.ws.total, j.ws.outcome || '']), BOX],
+    ['Repairs', ['Finished', 'Request', 'Part number', 'Serial number', 'Customer', 'Model', 'Hours', 'Labour OMR', 'Parts OMR', 'Total OMR', 'Outcome'], rs.map(j => [isoDT(j.ws.doneAt), j.id, (j.ret && j.ret.pn) || j.pn, snCell(j.ret), j.customer || '', j.model || '', j.ws.hours, j.ws.labour, j.ws.matCost, j.ws.total, j.ws.outcome || '']), BOX],
     ['By customer', H('Customer'), by(j => j.customer), BOX], ['By part', H('Part'), by(j => (j.ret && j.ret.pn) || j.pn), BOX], ['By machine model', H('Model'), by(j => j.model), BOX], ['By outcome', H('Outcome'), by(j => j.ws.outcome), BOX]]];
 }
 async function traceXl() {   /* the serial number on screen: no period */
@@ -6955,8 +6996,8 @@ const REQ_COLS = [
   ['Team Leader', j => j.tl ? j.tl.by : ''], ['TL decided', j => j.tl ? isoDT(j.tl.at) : ''], ['TL note', j => j.tl ? j.tl.withdrawNote || j.tl.note : ''], ['Auto-Rep', j => j.auto ? (j.autoApproved ? 'Auto-approved' : 'Needed approval') : ''],
   ['Dispatched from', j => j.dispatch ? j.dispatch.from : ''], ['Dispatched items', j => j.type === 'ret' ? (j.items || []).map(t => `${t.pn} ${itemTxt(t)}`).join(', ') : j.dispatch ? ((j.dispatch.items || []).map(itemTxt).join(', ') || j.dispatch.sn) : ''], ['Courier', j => j.dispatch ? j.dispatch.courier : ''], ['Delivery method', j => j.dispatch && j.dispatch.delivery ? (j.dispatch.delivery === 'collect' ? 'Engineer collects' : j.dispatch.delivery === 'courier' ? 'Courier · ' + (j.dispatch.company || '') : j.dispatch.delivery === 'drvcour' ? 'Driver & courier · ' + (j.dispatch.company || '') : 'Driver') : ''], ['Driver', j => j.dispatch ? j.dispatch.driver || '' : ''], ['Dispatch ref', j => j.dispatch ? j.dispatch.ref : ''], ['Dispatched', j => j.dispatch ? isoDT(j.dispatch.at) : ''],
   ['Back-orders', j => (j.backorders || []).join(', ')], ['Received by tech', j => isoDT(j.receivedAt)], ['Replaced', j => j.use ? (j.use.replaced ? 'Yes' : 'No') : ''],
-  ['Removed SN(s)', j => j.use ? ((j.use.units || []).filter(u => u.removedSn).map(u => u.removedSn).join(', ') || j.use.removedSn || '') : ''],
-  ['Return type', j => j.ret ? j.ret.type : ''], ['Returned PN', j => j.ret ? j.ret.pn : ''], ['Returned SN', j => j.ret ? j.ret.sn : ''], ['Return qty', j => j.ret ? (j.ret.qty || 1) : ''], ['Return due', j => j.ret ? isoDT(j.ret.due) : ''],
+  ['Removed SN(s)', j => j.use ? ((j.use.units || []).filter(u => u.removedSn || u.removedNoSn).map(u => u.removedSn || 'No SN').join(', ') || j.use.removedSn || (j.use.removedNoSn ? 'No SN' : '')) : ''],
+  ['Return type', j => j.ret ? j.ret.type : ''], ['Returned PN', j => j.ret ? j.ret.pn : ''], ['Returned SN', j => j.ret ? snCell(j.ret) : ''], ['Return qty', j => j.ret ? (j.ret.qty || 1) : ''], ['Return due', j => j.ret ? isoDT(j.ret.due) : ''],
   ['Return overdue', j => isLate(j) ? 'Yes' : ''], ['Reminders', j => (j.reminders || []).length || ''], ['Return sent', j => j.ret ? isoDT(j.ret.shippedAt) : ''], ['Return method', j => j.type === 'ret' ? viaTxt(j.back) : j.ret && j.ret.shippedAt ? viaTxt(j.ret) : ''], ['Return at Stock', j => j.ret ? isoDT(j.ret.hubAt) : ''], ['Stock decision', j => j.ret ? j.ret.route || '' : ''], ['Workshop batch', j => j.ret && j.ret.wsAt ? isoDT(j.ret.wsAt) : ''],
   ['Workshop in', j => j.ws ? isoDT(j.ws.inAt) : ''], ['How fixed', j => j.ws ? j.ws.fix || '' : ''], ['Hours', j => j.ws && j.ws.hours != null ? j.ws.hours : ''], ['Labour OMR', j => j.ws && j.ws.labour != null ? j.ws.labour : ''],
   ['Materials OMR', j => j.ws && j.ws.matCost != null ? j.ws.matCost : ''], ['Repair total OMR', j => j.ws && j.ws.total != null ? j.ws.total : ''], ['Outcome', j => j.outcome || ''], ['Closed', j => isoDT(j.closedAt)], ['Last update', j => isoDT(j.updatedAt)]
@@ -6972,7 +7013,7 @@ function ccRows(jobs) {
     if (isSvc(j)) return [j.id, isoDT(ccAt(j)), j.techName || '', '', 'No part · ' + (j.work || ''), '', '', j.machine || '', j.scn || '', j.customer || '', 'No part', j.details || '',
       j.sc ? isoDT(j.sc.at) + ' · ' + (j.sc.by || '') : 'Waiting'];
     const r = j.ret;
-    return [j.id, isoDT(+r.dnAt || r.shippedAt || j.updatedAt), j.techName || '', r.pn || '', r.name || j.desc || partName(r.pn) || '', r.sn || '', r.qty || 1,
+    return [j.id, isoDT(+r.dnAt || r.shippedAt || j.updatedAt), j.techName || '', r.pn || '', r.name || j.desc || partName(r.pn) || '', snCell(r), r.qty || 1,
       j.machine || '', j.scn || '', j.customer || '', r.noReturn ? 'No return · left with the customer' : 'Sent to Stock', '', ''];
   });
 }
@@ -6985,11 +7026,11 @@ function buildSheets(jobs, led, adj) {
   S.push(['Repairs', ['Request', 'Part number', 'Part name', 'Serial number', 'Machine', 'Model', 'Customer', 'Workshop in', 'Repair started', 'Done', 'Workshop time', 'Hours', 'Rate OMR/h', 'Labour OMR', 'Parts used', 'Materials OMR', 'Total OMR', 'What was wrong', 'How fixed', 'Time corrected', 'Notes', 'Outcome', 'By'],
     jobs.filter(j => j.ws && j.ws.doneAt).map(j => [j.id, (j.ret || {}).pn || j.pn, j.ws.partName || '', j.ws.partSn || (j.ret || {}).sn || '', j.machine || '', j.model || '', j.customer || '', isoDT(j.ws.inAt), isoDT(j.ws.tm && j.ws.tm.startedAt), isoDT(j.ws.doneAt), fmtDur((j.ws.tm && j.ws.tm.acc) || 0), j.ws.hours, j.ws.rate, j.ws.labour, j.ws.materials || '', j.ws.matCost, j.ws.total, j.ws.diagnosis || '', j.ws.fix || '', (j.ws.timeFixes || []).map(x => `${fmtDur(x.from)} → ${fmtDur(x.to)}: ${x.why}`).join('; '), j.ws.notes || '', j.ws.outcome, j.ws.doneBy || j.ws.by])]);
   S.push(['Returns', ['Request', 'Engineer', 'Return type', 'Part number', 'Serial number', 'Qty', 'Issue description', 'Replacement recorded', 'Due', 'Sent', 'Hours to return', 'Overdue', 'Reminders', 'Courier', 'Reference', 'At Stock', 'Serial corrected from', 'Arrived with different SN (expected)', 'Missing component', 'Damage on arrival', 'Stock decision', 'Status'],
-    jobs.filter(j => j.ret && j.type !== 'wsadd').map(j => [j.id, j.techName, j.ret.type, j.ret.pn, j.ret.sn || '', j.ret.qty || 1, j.ret.issue || '', isoDT(j.use && j.use.at), isoDT(retDue(j)), isoDT(j.ret.shippedAt), j.ret.shippedAt && j.use && j.use.at ? Math.round((j.ret.shippedAt - j.use.at) / HOUR * 10) / 10 : '', isLate(j) || (j.ret.shippedAt && j.ret.shippedAt > j.ret.due) ? 'Yes' : '', (j.reminders || []).length || '', j.ret.courier || '', j.ret.ref || '', isoDT(j.ret.hubAt), j.ret.snWas || '', j.ret.snExpected || '', j.ret.missing || '', j.ret.damage || '', j.ret.route || '', stLabel(j)])]);
+    jobs.filter(j => j.ret && j.type !== 'wsadd').map(j => [j.id, j.techName, j.ret.type, j.ret.pn, snCell(j.ret), j.ret.qty || 1, j.ret.issue || '', isoDT(j.use && j.use.at), isoDT(retDue(j)), isoDT(j.ret.shippedAt), j.ret.shippedAt && j.use && j.use.at ? Math.round((j.ret.shippedAt - j.use.at) / HOUR * 10) / 10 : '', isLate(j) || (j.ret.shippedAt && j.ret.shippedAt > j.ret.due) ? 'Yes' : '', (j.reminders || []).length || '', j.ret.courier || '', j.ret.ref || '', isoDT(j.ret.hubAt), j.ret.snWas || '', j.ret.snExpected || '', j.ret.missing || '', j.ret.damage || '', j.ret.route || '', stLabel(j)])]);
   S.push(['Cash charge', CC_HEAD, ccRows(jobs)]);
   S.push(['Free of cost', FOC_HEAD, focRows(jobs).map(focCells)]);   /* 10 Dec 2026 */
   const rep = []; for (const j of jobs) { if (!j.use || j.type === 'rep') continue; const units = Array.isArray(j.use.units) ? j.use.units : [{ sn: (j.dispatch && j.dispatch.sn) || '', used: j.use.replaced, removedPn: j.use.removedPn, removedSn: j.use.removedSn }];
-    for (const u of units) { const n = u.bulk ? u.used : u.used ? 1 : 0; if (!n) continue; rep.push([j.id, isoDT(j.use.at), j.techName, j.customer || '', j.model || '', j.scn || '', j.machine || '', j.pn, u.bulk ? '' : u.sn || '', n, u.bulk ? j.pn : u.removedPn || '', u.bulk ? '' : u.removedSn || '', j.type === 'van' ? 'Van stock' : 'Request']); } }
+    for (const u of units) { const n = u.bulk ? u.used : u.used ? 1 : 0; if (!n) continue; rep.push([j.id, isoDT(j.use.at), j.techName, j.customer || '', j.model || '', j.scn || '', j.machine || '', j.pn, u.bulk ? '' : u.sn || '', n, u.bulk ? j.pn : u.removedPn || '', u.bulk ? '' : u.removedSn || (u.removedNoSn ? 'No SN' : ''), j.type === 'van' ? 'Van stock' : 'Request']); } }
   S.push(['Parts replaced', ['Request', 'Date', 'Engineer', 'Customer', 'Model', 'SCN', 'Machine', 'Installed PN', 'Installed SN', 'Qty', 'Removed PN', 'Removed SN', 'Source'], rep]);
   S.push(['Inventory', ['Part number', 'Part name', 'Serial number', 'Qty', 'Location', 'Condition', 'Shelf / bin', 'Unit price OMR', 'Value OMR', 'Came from', 'Added', 'Added by'], LINES.map(l => { const pr = +part(l.pn).price || 0; return [l.pn, l.name || partName(l.pn), l.sn || '', qtyOf(l), locName(l.loc), l.cond || '', l.bin || '', pr, r3(pr * qtyOf(l)), l.source || '', isoDT(l.addedAt), l.addedBy || '']; })]);
   const pns = [...new Set(Object.keys(PARTS).concat(LINES.map(l => l.pn)))].sort();
@@ -7505,7 +7546,7 @@ function repWsPerf() {
     ${custom ? `<div class="two per-dates"><div class="fld"><label class="lbl" for="per-wspfMode-from">From</label><input class="inp" type="date" id="per-wspfMode-from" data-per="wspfMode" data-side="From" value="${ymd(M.start)}" max="${today}"></div><div class="fld"><label class="lbl" for="per-wspfMode-to">To</label><input class="inp" type="date" id="per-wspfMode-to" data-per="wspfMode" data-side="To" value="${ymd(addDays(M.end, -1))}" max="${today}"></div></div>` : ''}</div>`;
   const offTxt = t => [t.hol ? `${t.hol} holiday${t.hol === 1 ? '' : 's'}` : '', t.lv ? `${t.lv} leave day${t.lv === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') || '–';
   const rows = M.rows.map(r => `<tr><td>${esc(r.m.name)}${r.m.lead ? ' <span class="t3 muted">Workshop Team Leader</span>' : ''}${r.m.gone ? ' <span class="t3 muted">(no longer active)</span>' : ''}</td><td class="r">${r.n}</td><td class="r"><b>${ptsTxt(r.points)}</b></td><td class="r">${r.t.base ? ptsTxt(r.t.target) + (custom ? ` <span class="t3 muted">(${ptsTxt(r.t.base)} a week)</span>` : r.t.target !== r.t.base ? ` <span class="t3 muted">of ${ptsTxt(r.t.base)}</span>` : '') : '–'}</td><td>${esc(offTxt(r.t))}</td><td>${resPill(r.res)}</td></tr>`);
-  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`);
+  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || (j.ret.noSn ? noSnTxt(repQty(j)) : '× ' + repQty(j)))}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`);
   return `${nav}<div class="card">${cardH(custom ? 'Period ' + rangeText({ start, end: M.end }) : 'Week ' + rangeText({ start, end: M.end }) + (start === cur ? ' (this week)' : ''), allLoaded() ? '' : 'newest requests')}<span class="hint">Points = the part’s weightage × the quantity, for parts finished as Repaired. They go to the person who started the repair. ${custom ? 'The target is the weekly target × the working days (Sunday to Thursday) in the period ÷ 5, less 1/5 of it for each leave day or public holiday.' : 'The target is the weekly target less 1/5 for each leave day or public holiday from Sunday to Thursday.'}</span></div>
     <div class="kpis">${kpi('Parts repaired', M.n)}${kpi('Points', ptsTxt(M.points))}${kpi('Below target', below, below ? 'bad' : '')}${kpi('Overachieved', over)}</div>
     <section class="blk"><div class="sec-h"><h2>By Workshop member</h2></div>${tbl(['Member', 'Parts repaired', 'Points', 'Target', 'Days off', 'Result'], rows, 'No Workshop members yet.')}</section>
@@ -7579,7 +7620,7 @@ function wsDescCell(j) {
 function wspList() {
   const rs = wspRows(JOBS);
   return `<div class="kpis">${kpi('Parts repaired', sum(rs, repQty))}${kpi('Points', ptsTxt(sum(rs, repPts)))}${kpi('Repair cost', money(sum(rs, j => +j.ws.total || 0)).replace('OMR ', '') + '<small>OMR</small>')}${kpi('Average time', rs.length ? (Math.round(sum(rs, j => +j.ws.hours || 0) / rs.length * 10) / 10) + ' h' : '–')}</div>
-    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Hours', 'Cost', 'Points', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No repaired parts in this period.')}
+    ${tbl(['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Hours', 'Cost', 'Points', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || (j.ret.noSn ? noSnTxt(repQty(j)) : '× ' + repQty(j)))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td class="r">${j.ws.hours != null ? j.ws.hours : ''}</td><td class="r">${j.ws.total != null ? money(j.ws.total) : ''}</td><td class="r">${ptsTxt(repPts(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No repaired parts in this period.')}
     ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}`;
 }
 function repWsParts() {
@@ -7617,12 +7658,12 @@ function wioUsedRows(jobs) {
   return out.sort((a, b) => b.p.at - a.p.at);
 }
 const wioFrom = p => p.from === SCRAP ? 'Scrap pool' : locName(p.from);
-const wioFor = j => j.ret.pn + (j.ret.sn ? ' SN ' + j.ret.sn : '');
+const wioFor = j => j.ret.pn + (j.ret.sn ? ' SN ' + j.ret.sn : j.ret.noSn ? ' No SN' : '');
 function wioList() {
   const r = wspRange('wioMode'), rs = wioRows(JOBS), us = wioUsedRows(JOBS), inR = t => +t >= r.start && +t < r.end;
   const cameIn = rs.filter(j => inR(j.ws.inAt)), went = rs.filter(j => wioOut(j) && inR(j.ws.doneAt)), now = rs.filter(j => !wioOut(j));
   return `<div class="kpis">${kpi('Came in', sum(cameIn, repQty))}${kpi('Went out', sum(went, repQty))}${kpi('In the Workshop now', sum(now, repQty))}${kpi('Spare parts used', sum(us, x => +x.p.qty || 1))}</div>
-    <section class="blk"><div class="sec-h"><h2>Parts in and out</h2></div>${tbl(['In', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.inAt))}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || '× ' + repQty(j))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td>${esc(j.ws.by || '')}</td><td>${esc(wioRepBy(j))}</td><td>${wioOut(j) ? esc(fmtDT(j.ws.doneAt)) : ''}</td><td>${esc(wioTo(j))}</td><td>${esc(wioRes(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No parts in this period.')}
+    <section class="blk"><div class="sec-h"><h2>Parts in and out</h2></div>${tbl(['In', 'Part number', 'Part name', 'Serial / qty', 'Came from', 'Terminal ID', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair description'], rs.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.inAt))}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || (j.ret.noSn ? noSnTxt(repQty(j)) : '× ' + repQty(j)))}</td><td>${esc(repFrom(j))}</td><td class="mono">${esc(j.machine || '')}</td><td>${esc(j.ws.by || '')}</td><td>${esc(wioRepBy(j))}</td><td>${wioOut(j) ? esc(fmtDT(j.ws.doneAt)) : ''}</td><td>${esc(wioTo(j))}</td><td>${esc(wioRes(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`), 'No parts in this period.')}
     ${rs.length > 300 ? `<p class="note">Showing the newest 300 of ${rs.length}. The Excel file has them all.</p>` : ''}</section>
     <section class="blk"><div class="sec-h"><h2>Spare parts used in repairs</h2>${us.length ? `<span class="t3 muted">${money(sum(us, x => +x.p.cost || 0))}</span>` : ''}</div>${tbl(['When', 'Part number', 'Part name', 'Serial / qty', 'Taken from', 'Cost', 'For the repair of', 'By'], us.slice(0, 300).map(({ p, j }) => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(p.at))}</td><td class="mono">${esc(p.pn)}</td><td>${esc(p.name || partName(p.pn) || '')}</td><td class="mono">${esc(p.sn || '× ' + (p.qty || 1))}</td><td>${esc(wioFrom(p))}</td><td class="r">${money(+p.cost || 0)}</td><td class="mono">${esc(wioFor(j))}</td><td>${esc(p.by || '')}</td></tr>`), 'No spare parts used in this period.')}
     ${us.length > 300 ? `<p class="note">Showing the newest 300 of ${us.length}. The Excel file has them all.</p>` : ''}</section>`;
@@ -7677,7 +7718,7 @@ async function saveSheets(filename, sheets) {
   savedToast(await DL.save({ filename, data }), 'Saved ' + filename);
 }
 const REP_HEAD = ['Finished', 'Workshop member', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Weightage', 'Points', 'Came from', 'Request'];
-const repRow = j => [fmtDT(j.ws.doneAt), wsRep(j).name, j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), ptsOf(j.ret.pn), repPts(j), repFrom(j), j.id];
+const repRow = j => [fmtDT(j.ws.doneAt), wsRep(j).name, j.ret.pn, j.ret.name || partName(j.ret.pn) || '', snCell(j.ret), repQty(j), ptsOf(j.ret.pn), repPts(j), repFrom(j), j.id];
 function wsPerfSheets(M) {
   return [['Summary', ['Member', 'Parts repaired', 'Points', 'Weekly target', 'Holidays', 'Leave days', M.custom ? 'Target for the period' : 'Target this week', 'Result', 'Difference'],
     M.rows.map(r => [r.m.name, r.n, r.points, r.t.base || '', r.t.hol, r.t.lv, r.t.base ? r.t.target : '', r.res.label, r.t.base && r.t.avail ? r.res.diff : ''])],
@@ -7709,7 +7750,7 @@ async function wioExcel() {
     const jobs = await allJobs(), rs = wioRows(jobs), us = wioUsedRows(jobs);
     await saveSheets(`SPMS-workshop-in-out-${ymd(Date.now())}.xlsx`, [
       ['Parts in and out', ['In', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Came from', 'Customer reference', 'Accepted by', 'Repaired by', 'Out', 'Went to', 'Result', 'Repair hours', 'Total (OMR)', 'Request'].concat(WS_DESC_HEAD),
-        rs.map(j => [fmtDT(j.ws.inAt), j.ret.pn, j.ret.name || partName(j.ret.pn) || '', j.ret.sn || '', repQty(j), repFrom(j), j.custRef || '', j.ws.by || '', wioRepBy(j), wioOut(j) ? fmtDT(j.ws.doneAt) : '', wioTo(j), wioRes(j), wioOut(j) && j.ws.hours != null ? +j.ws.hours : '', wioOut(j) && j.ws.total != null ? +j.ws.total : '', j.id].concat(wsDesc(j)))],
+        rs.map(j => [fmtDT(j.ws.inAt), j.ret.pn, j.ret.name || partName(j.ret.pn) || '', snCell(j.ret), repQty(j), repFrom(j), j.custRef || '', j.ws.by || '', wioRepBy(j), wioOut(j) ? fmtDT(j.ws.doneAt) : '', wioTo(j), wioRes(j), wioOut(j) && j.ws.hours != null ? +j.ws.hours : '', wioOut(j) && j.ws.total != null ? +j.ws.total : '', j.id].concat(wsDesc(j)))],
       ['Spare parts used', ['When', 'Part number', 'Part name', 'Serial number', 'Quantity', 'Taken from', 'Unit price (OMR)', 'Cost (OMR)', 'For the repair of', 'By', 'Request'],
         us.map(({ p, j }) => [fmtDT(p.at), p.pn, p.name || partName(p.pn) || '', p.sn || '', +p.qty || 1, wioFrom(p), +p.price || 0, +p.cost || 0, wioFor(j), p.by || '', j.id])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
