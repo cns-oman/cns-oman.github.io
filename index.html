@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-aQTZyeOZYGV/X/ZKdVIxBBmNU0NG2cWnoWWks8Q503k=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-0EJ8uSpnIXNheNCxTwLDHprCjnKycClv+uTlWy2GIUQ=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261220134517">
+<meta name="spms-build" content="20261220154010">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -547,6 +547,19 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .sentcard > b { font-family: var(--font-display); font-size: 20px; }
 .sentcard .em-ic.off { background: var(--fill); color: var(--ink-3); }
 .alert.wrap .s { white-space: normal; overflow: visible; }
+/* Where the engineers are (20 Dec 2026): the OpenStreetMap map and the list under it */
+.wmap { position: relative; max-width: 760px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.wmap svg { display: block; width: 100%; height: auto; }
+.wmap .wbg { fill: var(--surface-2); }
+.wpin circle { fill: var(--ink-3); stroke: #fff; stroke-width: 3; }
+.wpin.live circle { fill: var(--ok); }
+.wpin text { font: 700 18px var(--font-body); fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.wcredit { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,.85); color: #333; font-size: 11px; padding: 2px 6px; border-top-left-radius: 6px; text-decoration: none; }
+.wlist { display: flex; flex-direction: column; gap: 6px; }
+.wrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.wrow .main { flex: 1; min-width: 0; } .wrow b { display: block; font-size: 14px; } .wrow .s { display: block; font-size: 12.5px; color: var(--ink-2); }
+.wrow a { flex: none; font-size: 13px; font-weight: 600; }
+.wdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); } .wrow.live .wdot { background: var(--ok); }
 /* toast */
 .toast { position: absolute; left: 16px; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--ink); color: var(--surface); border-radius: 18px; padding: 14px 16px; font-weight: 500; font-size: 14.5px; box-shadow: 0 16px 40px -10px rgba(0,0,0,.5); display: flex; gap: 10px; align-items: center; transform: translateY(16px); opacity: 0; transition: all .22s; pointer-events: none; }
 .app.out .toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
@@ -1908,6 +1921,7 @@ function subscribeAll() {
     ready.settings = true; DATAV.set++; afterLoad();
   });
   unsubs.stock = api.sub('stock', { limit: 1000 }, list => { LEGACY = list; ready.stock = true; afterLoad(); });
+  whereSub(); setTimeout(() => whereTick(), 2500);   /* where the engineers are (20 Dec 2026): the dashboard reads, an engineer's phone sends */
   /* Firebase build: the staff list lives in the database (the Team Leader adds people), so every screen that lists
      engineers reads it from there */
   if (api.kind === 'firebase') unsubs.users = api.sub('users', { limit: 1000 }, list => {
@@ -4110,7 +4124,7 @@ function render() {
   $('#tabs').insertAdjacentHTML('afterbegin', `<div class="side-head"><img src="${CNS_MARK}" alt="CNS"><span>SPMS Oman<small>Spare parts management</small></span></div>`);
   $('#tabs').insertAdjacentHTML('beforeend', `<div class="side-foot"><img src="${CNS_LOGO}" alt="CNS Middle East · Your Innovation &amp; Technology Partner"></div>`);
   if (!UI.loaded) { scr.innerHTML = `<div class="splash"><span class="logo">${LOGO}</span><b>Loading SPMS…</b></div>`; return; }
-  let body = pageTitle(me) + storeBanner();
+  let body = pageTitle(me) + storeBanner() + whereBanner(me);
   if (UI.tab === 'db') body += dbView(me);
   else if (UI.tab === 'rep') body += reportsView(me);
   else if (UI.tab === 'cfg') body += wsCfgView(me);
@@ -6629,6 +6643,7 @@ function repDash() {
   return `<div class="dash${anim ? ' anim' : ''}">
     ${dashHero(M, r, S)}
     ${S.all ? glanceCard(JOBS, r) : ''}
+    ${whereCard()}
     ${returnsCard(R, 5)}
     ${slaDashCard()}
     <div class="card dcard">${cardH('Parts moving', STEP_WORD[M.kind])}
@@ -7484,6 +7499,83 @@ function moneyCard(jobs, r, S) {
       <div class="blk${hubs.length ? '' : ' wide'}"><div class="sub-h">Engineer budgets · ${budYear()}</div>${budgetList(techs)}</div>
     </div>
     ${noneNote('Parts are valued at the price on the request (else the parts list); chargeable cases are paid by the customer, so they don’t use the engineer’s budget.')}</div>`;
+}
+
+/* ---------- Where the engineers are (20 Dec 2026, Mohamed) ----------
+   While SPMS is open on an engineer's phone (role Engineer, or Engineer mode), it saves his place every 5 minutes in
+   where/<his staff id>. A web app can't run when SPMS is closed or the phone is locked, so then nothing is sent and the
+   dashboard shows how long ago the last place was. The first time, a note on his screen tells him; after OK the phone
+   asks for location once. Only the Team Leaders and the Operations Manager read the places (firestore.rules), on the
+   dashboard: a map (OpenStreetMap, free) with a pin per engineer and a list with Open in Google Maps. Mohamed's choices:
+   live while SPMS is open; a map inside SPMS; Team Leaders and Operations Manager; old places stay, marked how old. */
+const WHERE_EVERY = 5 * 60000, WHERE_LIVE = 15 * 60000, WHERE_OK = 'spms-where-ok';
+let WHERE = [], whereLast = 0, whereBusy = false;
+const whereAsked = () => { try { return localStorage.getItem(WHERE_OK) === '1'; } catch (e) { return false; } };
+const whereSends = me => !!me && me.role === 'TECH' && api.kind === 'firebase' && !!navigator.geolocation;
+const whereSees = me => !!me && ['TL', 'MGR'].includes(me.role) && api.kind === 'firebase';
+function whereBanner(me) {
+  if (!whereSends(me) || whereAsked()) return '';
+  return `<div class="alert info wrap" id="where-note"><span class="lead info">${ic('pin', 'sm')}</span><div class="main"><b>Your location for the Team Leaders</b><span class="s">While SPMS is open on this phone, it saves where you are every 5 minutes, so the Team Leaders and the Operations Manager can see where the engineers are. Nothing is sent when SPMS is closed. After OK, your phone asks once to allow location.</span></div><button class="btn sm" data-a="whereOk">OK</button></div>`;
+}
+function whereTick(force) {
+  const me = ME();
+  if (!whereSends(me) || !whereAsked() || whereBusy || document.visibilityState !== 'visible') return;
+  if (!force && Date.now() - whereLast < WHERE_EVERY - 5000) return;
+  whereBusy = true; whereLast = Date.now();
+  navigator.geolocation.getCurrentPosition(p => {
+    whereBusy = false; const m = ME(); if (!whereSends(m)) return;
+    const r6 = v => Math.round(v * 1e6) / 1e6;
+    api.set('where', m.id, { sid: m.id, name: m.name, hub: m.hub || '', lat: r6(p.coords.latitude), lng: r6(p.coords.longitude), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }).catch(() => {});
+  }, () => { whereBusy = false; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });   /* a fresh place each time */
+}
+setInterval(() => whereTick(), 60000);
+document.addEventListener('visibilitychange', () => whereTick());
+/* the Team Leader's and the Operations Manager's dashboard */
+function whereSub() {
+  if (unsubs.where) { try { unsubs.where(); } catch (e) {} delete unsubs.where; }
+  WHERE = [];
+  if (!whereSees(ME())) return;
+  unsubs.where = api.sub('where', { limit: 500 }, list => { WHERE = list.filter(w => isFinite(+w.lat) && isFinite(+w.lng) && w.sid); const c = $('#live-where'); if (c) c.innerHTML = whereBody(); });
+}
+function whereRows() {
+  const S = dashScope();
+  return WHERE.filter(w => S.all || (S.eng ? w.sid === S.eng : w.hub === S.hub)).map(w => Object.assign({}, w, { live: Date.now() - (+w.at || 0) < WHERE_LIVE })).sort((a, b) => (+b.at || 0) - (+a.at || 0));
+}
+/* the map: OpenStreetMap tiles (256 px, Web Mercator) in an SVG of 640 × 360 that scales with the screen */
+const WM_W = 640, WM_H = 360, WM_PAD = 48;
+const wmX = (lng, z) => (lng + 180) / 360 * 256 * 2 ** z;
+const wmY = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+function whereMap(rows) {
+  let z = 15;
+  for (; z > 4; z--) {
+    const xs = rows.map(w => wmX(+w.lng, z)), ys = rows.map(w => wmY(+w.lat, z));
+    if (Math.max(...xs) - Math.min(...xs) <= WM_W - 2 * WM_PAD && Math.max(...ys) - Math.min(...ys) <= WM_H - 2 * WM_PAD) break;
+  }
+  const xs = rows.map(w => wmX(+w.lng, z)), ys = rows.map(w => wmY(+w.lat, z));
+  const left = (Math.min(...xs) + Math.max(...xs)) / 2 - WM_W / 2, top = (Math.min(...ys) + Math.max(...ys)) / 2 - WM_H / 2, n = 2 ** z;
+  let tiles = '';
+  for (let tx = Math.floor(left / 256); tx <= Math.floor((left + WM_W) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + WM_H) / 256); ty++) {
+    if (ty < 0 || ty >= n) continue;
+    tiles += `<image href="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" x="${Math.round(tx * 256 - left)}" y="${Math.round(ty * 256 - top)}" width="256" height="256"/>`;
+  }
+  const pins = rows.slice().reverse().map(w => { const x = Math.round(wmX(+w.lng, z) - left), y = Math.round(wmY(+w.lat, z) - top);
+    return `<g class="wpin${w.live ? ' live' : ''}" data-sid="${esc(w.sid)}"><title>${esc(w.name || w.sid)} · ${esc(w.live ? 'live' : rel(+w.at))}</title><circle cx="${x}" cy="${y}" r="11"/><text x="${x + 16}" y="${y + 6}">${esc(String(w.name || w.sid).split(' ')[0])}</text></g>`; }).join('');
+  return `<div class="wmap"><svg viewBox="0 0 ${WM_W} ${WM_H}" role="img" aria-label="Map of where the engineers are" data-z="${z}"><rect width="${WM_W}" height="${WM_H}" class="wbg"/>${tiles}${pins}</svg><a class="wcredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>`;
+}
+function whereBody() {
+  const rows = whereRows(), S = dashScope();
+  const all = techList().filter(t => S.all || (S.eng ? t.id === S.eng : t.hub === S.hub)), seen = new Set(rows.map(w => w.sid));
+  const none = all.filter(t => !seen.has(t.id)).map(t => t.name).sort();
+  const live = rows.filter(w => w.live).length;
+  return `${rows.length ? whereMap(rows) : '<p class="note" style="padding:0">No engineer has shared a location yet. It starts when an engineer opens SPMS and taps OK on the location note.</p>'}
+    ${rows.length ? `<div class="wlist">${rows.map(w => `<div class="wrow${w.live ? ' live' : ''}" data-sid="${esc(w.sid)}"><span class="wdot"></span><div class="main"><b>${esc(w.name || w.sid)}</b><span class="s">${esc(HUB_NAME[w.hub] || w.hub || '')}${w.hub ? ' · ' : ''}${w.live ? 'Live' : 'Last seen ' + esc(rel(+w.at))} · ${esc(fmtDT(+w.at))}${+w.acc ? ' · ±' + nf(+w.acc) + ' m' : ''}</span></div><a href="${mapsUrl(w)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`).join('')}</div>` : ''}
+    ${none.length ? `<p class="note" style="padding:0">No location yet: ${esc(none.join(', '))}.</p>` : ''}
+    <p class="note" style="padding:0">Live = SPMS open on his phone in the last 15 minutes (${live} now). A web app can't send a place when SPMS is closed or the phone is locked, so older places show how long ago they were.</p>`;
+}
+function whereCard() {
+  if (!whereSees(ME())) return '';
+  if (!unsubs.where) whereSub();
+  return `<div class="card dcard where-card">${cardH('Where the engineers are', 'live while SPMS is open')}<div id="live-where" class="blk" style="gap:10px">${whereBody()}</div></div>`;
 }
 /* ==========================================================================
    Workshop performance (16 Nov 2026)
@@ -9158,6 +9250,7 @@ const A = {
   focMode(ds) { perSet('focMode', ds.v); },   /* Free of cost (10 Dec 2026) */
   chgMode(ds) { perSet('chgMode', ds.v); },   /* Chargeable cases (20 Dec 2026) */
   chgExcel() { chgExcel(); },
+  whereOk() { try { localStorage.setItem(WHERE_OK, '1'); } catch (e) {} render(); whereTick(true); },   /* the engineer read the location note (20 Dec 2026) */
   focExcel() { focExcel(); },
   sioExcel() { sioExcel(); },
   wsPerfExcel() { wsPerfExcel(); },
