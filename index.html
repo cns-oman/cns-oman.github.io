@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-6rMsDjCBKV8e+YP/BtSJNwmXXDnmlWvw+Gf8TL+ibYI=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-yAVHcYAu39gU4tQkXSmYz6UqfQL1gFz4SrvjoP8hbZc=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261217150234">
+<meta name="spms-build" content="20261219235846">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -1095,8 +1095,13 @@ const stnOn = me => !!me && !!me.full && me.role === 'TECH' && me.stn === STN_HU
 /* Engineer mode (8 Dec 2026): a Workshop person (or the Workshop Team Leader) whom the Team Leader ticked in Staff accounts
    (alsoTech on the staff record) can switch to Engineer in his profile, to ask for parts and work as an engineer when he
    works outside. His saved role stays Workshop; SPMS always opens in Workshop. The security rules let such a person do
-   an engineer's steps on his own requests (wsTech()). No budget: budgets are for the Engineer role only. */
-const canEng = me => !!me && me.baseRole === 'WS' && !!me.alsoTech;
+   an engineer's steps on his own requests (wsTech()). No budget: budgets are for the Engineer role only.
+   From 19 Dec 2026 (Mohamed) a Team Leader can be ticked too, for calls he attends himself (for example at the weekend):
+   he switches to Engineer to ask for parts and back to Team Leader, where he can approve his own requests; no budget.
+   The rules already let a Team Leader do every step, so they don't change. */
+const ENG_ROLES = ['WS', 'TL'];
+const alsoEng = u => !!u && ENG_ROLES.includes(u.role) && u.alsoTech === true;   /* a staff record ticked for Engineer mode */
+const canEng = me => !!me && ENG_ROLES.includes(me.baseRole) && !!me.alsoTech;
 const engOn = me => canEng(me) && me.role === 'TECH';
 /* Workshop performance (16 Nov 2026, settings/wsperf): pts { part number: points for one repaired unit }, targets
    { member id: points per week }, leave [{ id, sid, name, from, to, note }], holidays [{ id, from, to, note }].
@@ -1861,7 +1866,7 @@ async function withLocks(paths, fn) {
 const unsubs = {};
 let ARCHIVE = null, SCHEMA = null;
 function unsubAll() { for (const k of Object.keys(unsubs)) { try { unsubs[k](); } catch (e) { /* closed */ } delete unsubs[k]; } }
-const userAcc = u => ({ id: u.sid || idFromEmail(u.email || u.id), role: u.role, name: u.name || u.email, title: u.title || roleName(u), email: String(u.email || u.id).toLowerCase(), hub: u.hub || '', wsLead: u.role === 'WS' && !!u.wsLead, alsoTech: u.role === 'WS' && u.alsoTech === true });
+const userAcc = u => ({ id: u.sid || idFromEmail(u.email || u.id), role: u.role, name: u.name || u.email, title: u.title || roleName(u), email: String(u.email || u.id).toLowerCase(), hub: u.hub || '', wsLead: u.role === 'WS' && !!u.wsLead, alsoTech: alsoEng(u) });
 function normJob(j) { if (!j.type) j.type = 'req'; if (j.open == null) j.open = isOpenStatus(j.status); return j; }
 /* An engineer (by the role on their staff record) only needs their own requests: on Firebase they load just those,
    which keeps each opening of the app to a few hundred document reads (the free plan allows 50,000 a day). */
@@ -1909,7 +1914,7 @@ function subscribeAll() {
     const p = UI.profile, mine = p && list.find(u => String(u.email || u.id).toLowerCase() === p.email);
     if (mine && mine.active !== false && ROLE[mine.role]) {
       const wasTech = p.baseRole === 'TECH';
-      const also = mine.role === 'WS' && mine.alsoTech === true, stay = engOn(p) && also;   /* in Engineer mode and still allowed: stay in it (8 Dec 2026) */
+      const also = alsoEng(mine), stay = engOn(p) && also;   /* in Engineer mode and still allowed: stay in it (8 Dec 2026) */
       Object.assign(p, { role: stay ? 'TECH' : mine.role, baseRole: mine.role, hub: mine.hub || '', name: mine.name || p.name, title: mine.title || roleName(mine), wsLead: mine.role === 'WS' && !!mine.wsLead, alsoTech: also });
       if (wasTech !== (mine.role === 'TECH')) setTimeout(subscribeAll, 0);   /* became or stopped being an engineer: load the right data */
     }
@@ -3768,6 +3773,14 @@ async function techSendBack(d) {
   for (const t of taken) log({ t: 'Sent back to the Main Hub', pn: t.pn, sn: t.sn, qty: t.qty, from: src, to, ref: id, note });
   return job;
 }
+/* a part with a serial number sent back to the Main Hub: "Serial number on the part" Match / Different (19 Dec 2026) */
+function backSnChange(t, d, i) {
+  if (!t.sn || !d || d['sd_' + i] !== 'yes') return null;
+  const sn = normSN(d['ssn_' + i]);
+  if (!sn) throw E(`Enter the serial number on the part ${t.pn} (recorded as SN ${t.sn}).`);
+  if (sn === t.sn) throw E(`That is the same serial number we expected for ${t.pn}.`);
+  return { sn, why: String(d['swhy_' + i] || '').trim() };
+}
 /* Stock at the Main Hub: the parts that arrived go on its shelf; the ones not ticked go back to where they came from */
 async function stockTakeBack(id, d) {
   return jobStep(id, 'RETURNING', 'STOCK', async (j, me) => {
@@ -3776,16 +3789,24 @@ async function stockTakeBack(id, d) {
     if (!items.some((x, i) => got.has(String(i)))) throw E('Tick the parts that arrived. If none arrived, ask the engineer to cancel this return.');
     const bins = items.map((t, i) => binTxt(d['bin_' + i]));
     for (const [i, t] of items.entries()) if (got.has(String(i)) && !bins[i]) throw E(`Enter the shelf / bin where you put ${t.pn}${t.sn ? ' SN ' + t.sn : ''}.`);
+    /* the serial number on a part that arrived is not the one recorded (19 Dec 2026, Mohamed): Stock enters the one on the
+       part and why; the request keeps both (snExpected) and the log records the change, as for a normal return */
+    const snNew = items.map((t, i) => got.has(String(i)) ? backSnChange(t, d, i) : null);
+    const seen = new Set();
+    for (const [i, t] of items.entries()) { const sn = snNew[i] ? snNew[i].sn : t.sn; if (!sn) continue; if (seen.has(sn)) throw E(`Serial number ${sn} is entered twice.`); seen.add(sn); }
     /* a serial number already in the inventory would stop halfway: check them all first */
-    for (const t of items) if (t.sn) { const dup = await snInStock(t.sn); if (dup) throw E(`Serial number ${t.sn} is already in the inventory (${locName(dup.loc)}). Sort that out first.`); }
-    const ok = [], missing = [];
+    for (const [i, t] of items.entries()) { const sn = snNew[i] ? snNew[i].sn : t.sn; if (sn) { const dup = await snInStock(sn); if (dup) throw E(`Serial number ${sn} is already in the inventory (${locName(dup.loc)}). Sort that out first.`); } }
+    const ok = [], missing = [], out = [];
     for (const [i, t] of items.entries()) {
-      const arrived = got.has(String(i));
-      await putLine(arrived ? j.hub : j.from, t.pn, { sn: t.sn, qty: t.qty, cond: t.cond, bin: arrived ? bins[i] : t.bin, name: t.name, source: arrived ? `Sent back by ${j.techName}` : 'Not received at the Main Hub' });
-      (arrived ? ok : missing).push(Object.assign({}, t, { bin: arrived ? bins[i] : t.bin }));
+      const arrived = got.has(String(i)), c = snNew[i], sn = c ? c.sn : t.sn;
+      await putLine(arrived ? j.hub : j.from, t.pn, { sn, qty: t.qty, cond: t.cond, bin: arrived ? bins[i] : t.bin, name: t.name, source: arrived ? `Sent back by ${j.techName}` : 'Not received at the Main Hub' });
+      const t2 = Object.assign({}, t, { bin: arrived ? bins[i] : t.bin }, c ? { sn, snExpected: t.sn, diffWhy: c.why } : {});
+      (arrived ? ok : missing).push(t2); out.push(t2);
     }
-    const nOk = sum(ok, t => t.qty), shelves = [...new Set(ok.map(t => t.bin))], note = `${nOk} part${nOk === 1 ? '' : 's'} received · shelf ${shelves.join(', ')}${missing.length ? ` · not received: ${missing.map(t => t.pn + ' ' + itemTxt(t)).join(', ')} (back in ${locName(j.from)})` : ''}`;
-    const doc = await saveJob(nextDoc(j, me, 'CLOSED', 'Received at the Main Hub', note, { back: Object.assign({}, j.back, { doneAt: Date.now(), doneBy: me.name, missing: missing.map(t => `${t.pn} ${itemTxt(t)}`) }) }));
+    const chg = ok.filter(t => t.snExpected).map(t => `${t.pn} SN ${t.snExpected} arrived as SN ${t.sn}${t.diffWhy ? ': ' + t.diffWhy : ''}`);
+    const nOk = sum(ok, t => t.qty), shelves = [...new Set(ok.map(t => t.bin))], note = `${nOk} part${nOk === 1 ? '' : 's'} received · shelf ${shelves.join(', ')}${chg.length ? ' · ' + chg.join(' · ') : ''}${missing.length ? ` · not received: ${missing.map(t => t.pn + ' ' + itemTxt(t)).join(', ')} (back in ${locName(j.from)})` : ''}`;
+    const doc = await saveJob(nextDoc(j, me, 'CLOSED', 'Received at the Main Hub', note, Object.assign({ back: Object.assign({}, j.back, { doneAt: Date.now(), doneBy: me.name, missing: missing.map(t => `${t.pn} ${itemTxt(t)}`) }) }, chg.length ? { items: out } : {})));
+    for (const t of ok) if (t.snExpected) log({ t: 'Part number / serial changed', pn: t.pn, sn: t.snExpected, qty: t.qty, from: j.techName, to: j.hub, ref: j.id, note: `Arrived as SN ${t.sn}${t.diffWhy ? ': ' + t.diffWhy : ''}` });
     for (const t of ok) log({ t: 'Received back at the Main Hub', pn: t.pn, sn: t.sn, qty: t.qty, from: j.techName, to: j.hub, ref: j.id, note: 'Shelf ' + t.bin });
     for (const t of missing) log({ t: 'Not received at the Main Hub', pn: t.pn, sn: t.sn, qty: t.qty, from: j.techName, to: j.from, ref: j.id });
     return doc;
@@ -4019,7 +4040,7 @@ async function saveBudget(sid, d) {
 const TABS = {
   TECH: [['todo', 'My work', 'inbox'], ['van', 'My van', 'van'], ['all', 'My requests', 'list']],
   TL: [['todo', 'Approvals', 'check'], ['all', 'All requests', 'list'], ['rep', 'Reports', 'chart'], ['db', 'Database', 'db']],
-  STOCK: [['todo', 'To do', 'inbox'], ['inv', 'Inventory', 'box'], ['all', 'All requests', 'list']],
+  STOCK: [['todo', 'To do', 'inbox'], ['inv', 'Inventory', 'box'], ['all', 'All requests', 'list'], ['rep', 'Reports', 'chart']],   /* Reports: only the Stock team's four (19 Dec 2026) */
   WS: [['todo', 'To do', 'inbox'], ['all', 'Repairs', 'wrench']],
   DRIVER: [['todo', 'To do', 'inbox'], ['all', 'All requests', 'list']],
   MGR: [['rep', 'Reports', 'chart']],   /* the Operations Manager: the dashboard and reports, read only */
@@ -5427,10 +5448,16 @@ function retSheet(j, d) {
     d._all = items.map((x, i) => String(i)); if (!d.items) d.items = d._all.slice();
     const got = items.filter((x, i) => d.items.includes(String(i))), miss = items.length - got.length, nGot = sum(got, t => t.qty);
     body += box(`<p style="margin:0">Tick each part that arrived. Anything not ticked goes back to ${esc(locName(j.from))}.</p><button class="btn sm sec" data-a="allItems">${d.items.length === items.length ? 'Untick all' : 'Tick all'}</button><div class="opts">${items.map((t, i) => backOpt(d.items.includes(String(i)), String(i), t.pn, t.sn, t.qty, t.name, t.cond)).join('')}</div>`)
-      + (got.length ? box(`<div class="sec-h" style="padding:0"><h2>Where you put them</h2></div><span class="hint">Required for each part that arrived.</span>${items.map((t, i) => d.items.includes(String(i)) ? binField(d, 'bin_' + i, `${t.pn}${t.sn ? ' · SN ' + t.sn : ' × ' + t.qty} · shelf / bin *`) : '').join('')}`) : '');
-    op = { label: `Confirm ${nGot} received`, yes: 'Yes, confirm', check: () => { const bad = items.find((t, i) => d.items.includes(String(i)) && !binTxt(d['bin_' + i])); if (bad) throw E(`Enter the shelf / bin where you put ${bad.pn}${bad.sn ? ' SN ' + bad.sn : ''}.`); return miss ? `${miss} not ticked go${miss === 1 ? 'es' : ''} back to ${locName(j.from)}. Confirm the rest arrived?` : null; }, run: () => stockTakeBack(j.id, d), ok: `Added to the ${HUB_NAME[j.hub] || j.hub} stock` };
+      + (got.length ? box(`<div class="sec-h" style="padding:0"><h2>Where you put them</h2></div><span class="hint">Required for each part that arrived.</span>${items.map((t, i) => d.items.includes(String(i)) ? binField(d, 'bin_' + i, `${t.pn}${t.sn ? ' · SN ' + t.sn : ' × ' + t.qty} · shelf / bin *`) : '').join('')}`) : '')
+      /* the serial number on the part that arrived: Stock can change it when it was recorded wrongly (19 Dec 2026) */
+      + (got.some(t => t.sn) ? box(`<div class="sec-h" style="padding:0"><h2>Serial number on the part</h2></div>${items.map((t, i) => {
+        if (!d.items.includes(String(i)) || !t.sn) return ''; const k = 'sd_' + i; if (!d[k]) d[k] = 'no';
+        return fld(`${t.pn} · SN ${t.sn}`, segBtns(d, k, [['no', 'Match'], ['yes', 'Different']]))
+          + (d[k] === 'yes' ? inp(d, 'ssn_' + i, 'Serial number on the part *', 'As printed on the part', { mono: true }) + inp(d, 'swhy_' + i, 'Why is it different?', 'e.g. The engineer typed the serial number wrongly') : '');
+      }).join('')}<span class="hint">If it is different, the request keeps both the recorded serial number and the one on the part, so the trace stays correct.</span>`) : '');
+    op = { label: `Confirm ${nGot} received`, yes: 'Yes, confirm', check: () => { const bad = items.find((t, i) => d.items.includes(String(i)) && !binTxt(d['bin_' + i])); if (bad) throw E(`Enter the shelf / bin where you put ${bad.pn}${bad.sn ? ' SN ' + bad.sn : ''}.`); items.forEach((t, i) => { if (d.items.includes(String(i))) backSnChange(t, d, i); }); return miss ? `${miss} not ticked go${miss === 1 ? 'es' : ''} back to ${locName(j.from)}. Confirm the rest arrived?` : null; }, run: () => stockTakeBack(j.id, d), ok: `Added to the ${HUB_NAME[j.hub] || j.hub} stock` };
   } else {
-    body += `<section class="blk"><div class="sec-h"><h2>Parts</h2></div><div class="list">${items.map(t => `<div class="row"><span class="lead info">${ic('box', 'sm')}</span><div class="main"><div class="t1">${tag(t.pn)} ${t.sn ? `<span class="mono">SN ${esc(t.sn)}</span>` : `× ${t.qty}`}</div><div class="t3">${esc(t.name || partName(t.pn) || '')}${t.cond && t.cond !== 'New' ? ' · ' + esc(t.cond) : ''}</div></div></div>`).join('')}</div></section>`;
+    body += `<section class="blk"><div class="sec-h"><h2>Parts</h2></div><div class="list">${items.map(t => `<div class="row"><span class="lead info">${ic('box', 'sm')}</span><div class="main"><div class="t1">${tag(t.pn)} ${t.sn ? `<span class="mono">SN ${esc(t.sn)}</span>` : `× ${t.qty}`}</div><div class="t3">${esc(t.name || partName(t.pn) || '')}${t.cond && t.cond !== 'New' ? ' · ' + esc(t.cond) : ''}${t.snExpected ? ` · recorded as SN <span class="mono">${esc(t.snExpected)}</span>${t.diffWhy ? ': ' + esc(t.diffWhy) : ''}` : ''}</div></div></div>`).join('')}</div></section>`;
     if ((b.missing || []).length) body += `<div class="alert warn wrap"><span class="lead warn">${ic('alert', 'sm')}</span><div class="main"><b>Not received at the Main Hub</b><span class="s">${esc(b.missing.join(', '))} · back in ${esc(locName(j.from))}</span></div></div>`;
     if ((open || cour) && me && me.role === 'TECH' && j.techId === me.id) op = { label: 'Cancel this return', danger: true, yes: 'Yes, cancel', check: () => `Cancel this return? The parts go back to ${locName(j.from)}.`, run: () => techCancelBack(j.id), ok: `Cancelled · the parts are back in ${locName(j.from)}` };
   }
@@ -5778,9 +5805,12 @@ SH.profile = () => {
      Workshop with the lead mark (every Workshop repair, Reports). SC = Service Coordinator (20 Nov 2026): the Cash charge tab */
   const onAs = r => r === 'WSL' ? isWsLead(me) : r === 'WS' ? me.role === 'WS' && !me.wsLead : r === 'STN' ? stnOn(me) : r === 'TECH' ? me.role === 'TECH' && !stnOn(me) : me.role === r;
   const full = me.full ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Full access · work as</h2></div><div class="seg wrap3" role="group">${['TL', 'STOCK', 'WS', 'WSL', 'DRIVER', 'TECH', 'STN', 'SC'].map(r => `<button type="button" class="${onAs(r) ? 'on' : ''}" aria-pressed="${onAs(r)}" data-a="workAs" data-v="${r}">${esc(r === 'WSL' ? WSL_NAME : r === 'STN' ? STN_NAME : ROLE[r])}</button>`).join('')}</div><span class="hint">You can do every step in SPMS, in every hub. Pick a role to see its screens and do its steps. Station engineer: an engineer at ${esc(HUB_NAME[STN_HUB] || 'Suwaiq Hub')}, outside Muscat.</span></div>` : '';
-  /* Engineer mode (8 Dec 2026): a Workshop person the Team Leader ticked switches here; SPMS always opens in Workshop */
-  const wsName = me.wsLead ? WSL_NAME : ROLE.WS;
-  const eng = canEng(me) ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Work as</h2></div><div class="seg" role="group">${[['WS', wsName], ['TECH', 'Engineer']].map(([v, l]) => { const on = v === 'TECH' ? engOn(me) : !engOn(me); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="engMode" data-v="${v}">${esc(l)}</button>`; }).join('')}</div><span class="hint">Engineer: ask for parts, your van and your requests, like an engineer, when you work outside. Switch back to ${esc(wsName)} for repairs. SPMS opens in ${esc(wsName)} each time.</span></div>` : '';
+  /* Engineer mode (8 Dec 2026): a Workshop person the Team Leader ticked switches here; SPMS always opens in Workshop.
+     From 19 Dec 2026 a ticked Team Leader too; SPMS always opens in Team Leader */
+  const tlEng = me.baseRole === 'TL', wsName = tlEng ? ROLE.TL : me.wsLead ? WSL_NAME : ROLE.WS;
+  const engHint = tlEng ? `Engineer: ask for parts and follow your requests, like an engineer, when you attend a call yourself (for example at the weekend). Switch back to ${esc(wsName)} to approve them and for your other work. SPMS opens in ${esc(wsName)} each time.`
+    : `Engineer: ask for parts, your van and your requests, like an engineer, when you work outside. Switch back to ${esc(wsName)} for repairs. SPMS opens in ${esc(wsName)} each time.`;
+  const eng = canEng(me) ? `<div class="card"><div class="sec-h" style="padding:0"><h2>Work as</h2></div><div class="seg" role="group">${[[me.baseRole, wsName], ['TECH', 'Engineer']].map(([v, l]) => { const on = v === 'TECH' ? engOn(me) : !engOn(me); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="engMode" data-v="${v}">${esc(l)}</button>`; }).join('')}</div><span class="hint">${engHint}</span></div>` : '';
   return { title: 'Profile', sub: roleName(me) + (me.full ? ' · full access' : ''), body: full + eng + `<div class="card" style="flex-direction:row;align-items:center"><span class="avatar mini">${esc(initials(me.name))}</span><div style="min-width:0"><b>${esc(me.name)}</b><div class="t3 muted">${esc(me.title || ROLE[me.role])}</div><div class="mono muted" style="font-size:12px">${esc(me.email)}</div></div></div>
     <div class="list"><div class="row"><span class="lead ${UI.shared === 'live' && UI.canWrite !== false ? 'ok' : 'warn'}">${ic(UI.shared === 'live' ? 'check' : 'alert', 'sm')}</span><div class="main"><div class="t1">${UI.shared === 'live' ? (UI.canWrite === false ? 'Connected · view only' : 'Connected · shared with the team') : 'This device only'}</div><div class="t3">${UI.shared === 'live' ? 'Changes show up on every device straight away' : 'Nothing here is shared'}</div></div></div>
       <button class="row" data-a="soundToggle" aria-pressed="${soundOn()}"><span class="lead info">${ic('bell2', 'sm')}</span><div class="main"><div class="t1">Sound and vibration alerts</div><div class="t3">When something needs you while SPMS is open</div></div><span class="chip ${soundOn() ? 'ok' : ''}">${soundOn() ? 'On' : 'Off'}</span></button>
@@ -6321,12 +6351,17 @@ SH.help = d => {
    Reports for the Team Leader and the Operations Manager (on screen) and the Excel workbook
    ========================================================================== */
 const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
+/* the Stock team's reports (19 Dec 2026, Mohamed): not all the reports, only these four, each with its Excel */
+const STOCK_REPORTS = ['sio', 'cost', 'wsparts', 'wsio'];
+const stockRep = (me, rep) => !!me && me.role === 'STOCK' && STOCK_REPORTS.includes(rep);
+const repsFor = me => me && me.role === 'STOCK' ? REPORTS.filter(x => STOCK_REPORTS.includes(x[0])) : REPORTS;
 function reportsView(me) {
-  if (!['TL', 'MGR'].includes(me.role) && !isWsLead(me)) return '<div class="err">Only the Team Leader, the Operations Manager or the Workshop Team Leader can see reports.</div>';
-  const r = REPORTS.some(x => x[0] === UI.report) ? UI.report : 'dash';
+  if (!['TL', 'MGR', 'STOCK'].includes(me.role) && !isWsLead(me)) return '<div class="err">Only the Team Leader, the Operations Manager, the Workshop Team Leader or Stock can see reports.</div>';
+  const list = repsFor(me), r = list.some(x => x[0] === UI.report) ? UI.report : list[0][0];
+  UI.report = r;   /* so the period buttons and filters redraw a report this person may see */
   /* 14 Dec 2026 (Mohamed): the reports are a drop-down list, not a row of buttons that runs off the screen; the reports
      area (fitr) makes every report fit the screen, with no scrolling right (head.html) */
-  return `<div class="rep-pick"><div class="fld"><label class="lbl" for="rep-sel">Report</label><select class="inp" id="rep-sel" data-rep="1">${REPORTS.map(([v, l]) => `<option value="${v}"${r === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div><div id="live-rep" class="blk fitr" style="gap:18px">${REPORT_FN[r]()}</div>`;
+  return `<div class="rep-pick"><div class="fld"><label class="lbl" for="rep-sel">Report</label><select class="inp" id="rep-sel" data-rep="1">${list.map(([v, l]) => `<option value="${v}"${r === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div><div id="live-rep" class="blk fitr" style="gap:18px">${REPORT_FN[r]()}</div>`;
 }
 const bars = (title, rows, fmt, note) => {
   const max = Math.max(1, ...rows.map(r => r[1]));
@@ -6799,7 +6834,7 @@ function repStockIo() {
 }
 let sioBusy = false;
 async function sioExcel() {
-  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, 'sio'))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
   if (sioBusy) return; sioBusy = true;
   try {
     const [led, jobs] = await Promise.all([ledgerAll(), allJobs()]), rows = sioRows(led), parts = sioByPart(rows), hub = sioHub();
@@ -6978,7 +7013,7 @@ async function auditXl() {
 const REP_XL = { returns: retXl, stock: stockXl, eng: engXl, moves: movXl, cons: consXl, cost: costXl, trace: traceXl, audit: auditXl };
 let repXlBusy = false;
 async function repExcel(rep) {
-  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, rep))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
   if (!REP_XL[rep] || repXlBusy) return; repXlBusy = true;
   try { toast('Preparing Excel…'); const [filename, sheets] = await REP_XL[rep](); await saveSheets(filename, sheets); }
   catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Export failed', 'bad'); }
@@ -7546,11 +7581,11 @@ function repWsPerf() {
     ${custom ? `<div class="two per-dates"><div class="fld"><label class="lbl" for="per-wspfMode-from">From</label><input class="inp" type="date" id="per-wspfMode-from" data-per="wspfMode" data-side="From" value="${ymd(M.start)}" max="${today}"></div><div class="fld"><label class="lbl" for="per-wspfMode-to">To</label><input class="inp" type="date" id="per-wspfMode-to" data-per="wspfMode" data-side="To" value="${ymd(addDays(M.end, -1))}" max="${today}"></div></div>` : ''}</div>`;
   const offTxt = t => [t.hol ? `${t.hol} holiday${t.hol === 1 ? '' : 's'}` : '', t.lv ? `${t.lv} leave day${t.lv === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') || '–';
   const rows = M.rows.map(r => `<tr><td>${esc(r.m.name)}${r.m.lead ? ' <span class="t3 muted">Workshop Team Leader</span>' : ''}${r.m.gone ? ' <span class="t3 muted">(no longer active)</span>' : ''}</td><td class="r">${r.n}</td><td class="r"><b>${ptsTxt(r.points)}</b></td><td class="r">${r.t.base ? ptsTxt(r.t.target) + (custom ? ` <span class="t3 muted">(${ptsTxt(r.t.base)} a week)</span>` : r.t.target !== r.t.base ? ` <span class="t3 muted">of ${ptsTxt(r.t.base)}</span>` : '') : '–'}</td><td>${esc(offTxt(r.t))}</td><td>${resPill(r.res)}</td></tr>`);
-  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || (j.ret.noSn ? noSnTxt(repQty(j)) : '× ' + repQty(j)))}</td><td class="r">${ptsTxt(repPts(j))}</td></tr>`);
+  const parts = M.reps.slice().reverse().map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0"><td>${esc(fmtDT(j.ws.doneAt))}</td><td>${esc(wsRep(j).name)}</td><td class="mono">${esc(j.ret.pn)}</td><td>${esc(j.ret.name || partName(j.ret.pn) || '')}</td><td class="mono">${esc(j.ret.sn || (j.ret.noSn ? noSnTxt(repQty(j)) : '× ' + repQty(j)))}</td><td class="mono">${esc(j.machine || '')}</td><td class="r">${ptsTxt(repPts(j))}</td><td class="desc">${wsDescCell(j)}</td></tr>`);   /* Terminal ID and Repair description here too (19 Dec 2026, Mohamed) */
   return `${nav}<div class="card">${cardH(custom ? 'Period ' + rangeText({ start, end: M.end }) : 'Week ' + rangeText({ start, end: M.end }) + (start === cur ? ' (this week)' : ''), allLoaded() ? '' : 'newest requests')}<span class="hint">Points = the part’s weightage × the quantity, for parts finished as Repaired. They go to the person who started the repair. ${custom ? 'The target is the weekly target × the working days (Sunday to Thursday) in the period ÷ 5, less 1/5 of it for each leave day or public holiday.' : 'The target is the weekly target less 1/5 for each leave day or public holiday from Sunday to Thursday.'}</span></div>
     <div class="kpis">${kpi('Parts repaired', M.n)}${kpi('Points', ptsTxt(M.points))}${kpi('Below target', below, below ? 'bad' : '')}${kpi('Overachieved', over)}</div>
     <section class="blk"><div class="sec-h"><h2>By Workshop member</h2></div>${tbl(['Member', 'Parts repaired', 'Points', 'Target', 'Days off', 'Result'], rows, 'No Workshop members yet.')}</section>
-    <section class="blk"><div class="sec-h"><h2>Parts repaired ${pername}</h2></div>${tbl(['Finished', 'Member', 'Part number', 'Part name', 'Serial / qty', 'Points'], parts, `No parts repaired ${pername}.`)}</section>
+    <section class="blk"><div class="sec-h"><h2>Parts repaired ${pername}</h2></div>${tbl(['Finished', 'Member', 'Part number', 'Part name', 'Serial / qty', 'Terminal ID', 'Points', 'Repair description'], parts, `No parts repaired ${pername}.`)}</section>
     <button class="btn" data-a="wsPerfExcel">${ic('download', 'sm')}Download Excel · ${pername}</button>`;
 }
 /* ---------- Reports → Repaired parts: every part the Workshop repaired, one row each ---------- */
@@ -7734,7 +7769,7 @@ async function wsPerfExcel() {
   finally { wsXlsBusy = false; }
 }
 async function wsPartsExcel() {
-  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, 'wsparts'))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
   if (wsXlsBusy) return; wsXlsBusy = true;
   try {
     const rs = wspRows(await allJobs());
@@ -7744,7 +7779,7 @@ async function wsPartsExcel() {
   finally { wsXlsBusy = false; }
 }
 async function wioExcel() {
-  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, 'wsio'))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
   if (wsXlsBusy) return; wsXlsBusy = true;
   try {
     const jobs = await allJobs(), rs = wioRows(jobs), us = wioUsedRows(jobs);
@@ -8300,7 +8335,7 @@ async function fbCreateAccount(a, opt) {
   if (!old) { const base = sid; for (let n = 2; USERS.some(u => (u.email || u.id) !== a.email && (u.sid || idFromEmail(u.email || u.id)) === sid); n++) sid = base + n; }   /* an import never demotes a Team Leader (built-in ones stay Team Leader) */
   const asked = lead ? 'WS' : a.role, isLead = lead && role === 'WS';
   const doc = { email: a.email, sid, name: a.name, role, wsLead: isLead, title: role === asked ? a.title || acctTitle(isLead ? 'WSL' : role, a.hub) : (old && old.title) || acctTitle(role, a.hub), hub: a.hub, active: true, createdAt: (old && old.createdAt) || now, createdBy: (old && old.createdBy) || me.name, updatedAt: now, updatedBy: me.name, pwAt: made ? now : (old && old.pwAt) || now };
-  if (role === 'WS' && old && old.role === 'WS' && old.alsoTech === true) doc.alsoTech = true;   /* an import or Add one keeps the Engineer mode tick (8 Dec 2026) */
+  if (ENG_ROLES.includes(role) && old && old.role === role && old.alsoTech === true) doc.alsoTech = true;   /* an import or Add one keeps the Engineer mode tick (8 Dec 2026; a Team Leader's too, 19 Dec 2026) */
   if (made) doc.mustChange = null; else if (old && old.mustChange !== undefined) doc.mustChange = old.mustChange;   /* the sender reads it: have they chosen their own password? */
   await api.set('users', a.email, doc);
   let pw = 'new';
@@ -8330,7 +8365,7 @@ async function fbSaveAcct(email, d) {
   /* a new role with the title left as it was: the title of the new role, if the old one was the automatic one */
   const was = formRole(u), auto = t => !t || t === u.role || t.startsWith(ROLE_TITLE[was] || '~'), t0 = (d.title || '').trim();
   const title = d.role !== was && t0 === (u.title || '') && auto(t0) ? acctTitle(d.role, hub) : t0 || acctTitle(d.role, hub);
-  const alsoTech = role === 'WS' && d.eng === 'yes';   /* Engineer mode (8 Dec 2026): only for Workshop people */
+  const alsoTech = ENG_ROLES.includes(role) && d.eng === 'yes';   /* Engineer mode (8 Dec 2026): Workshop people, and from 19 Dec 2026 Team Leaders */
   await api.update('users', email, { name, role, wsLead: lead, alsoTech, hub, title, active, updatedAt: Date.now(), updatedBy: me.name });
 }
 async function fbDeleteAccount(email) {
@@ -8451,7 +8486,7 @@ SH.accounts = d => {
         <button class="btn sm ${selOn ? '' : 'sec'}" data-a="accSelMode">${selOn ? 'Cancel' : 'Select'}</button></div>
       ${selOn ? `${segBtns(d, 'selAct', [['pw', 'Send password email'], ['remove', 'Remove']])}<div style="display:flex;gap:8px;align-items:center;padding:2px 2px 0"><p class="note" style="padding:0;margin:0;flex:1">${toPw ? 'Tick the people, then press Send. Each one gets an email with a link to choose a password.' : 'Tick the accounts to remove, then press Remove.'}</p>${selList.length ? `<button class="btn sm ${allSel ? 'sec' : ''}" data-a="accAll" style="flex:none">${allSel ? 'Clear' : 'Select all'}</button>` : ''}</div><div id="acc-prog" aria-live="polite"></div>` : ''}
       <div class="list">${list.map(u => {
-        const id = u.email || u.id, role = `<span class="chip plain">${esc(roleName(u))}${u.role === 'WS' && u.alsoTech === true ? ' · also engineer' : ''}${u.hub ? ' · ' + esc(u.hub) : ''}</span>`;
+        const id = u.email || u.id, role = `<span class="chip plain">${esc(roleName(u))}${alsoEng(u) ? ' · also engineer' : ''}${u.hub ? ' · ' + esc(u.hub) : ''}</span>`;
         const nm = `<div class="main"><div class="t1">${esc(u.name)}${u.active === false ? ' <span class="chip bad">No access</span>' : ''}</div><div class="t3 mono">${esc(loginShow(id))}${isUserLogin(id) ? ' · username' : ''}</div></div>`;
         if (selOn) {
           const why = noPick(u);
@@ -8498,7 +8533,7 @@ SH.acct = (d, p) => {
         <div class="infobox">${ic('lock', 'sm')}This is Mohamed Said’s built-in account. It can’t be changed or removed.</div>`,
       foot: `<button class="btn sec" data-a="close">Close</button>` };
   }
-  if (!d._i) { Object.assign(d, { name: u.name, role: formRole(u), hub: u.hub || HUBS[0], title: u.title || '', active: u.active === false ? 'no' : 'yes', eng: u.role === 'WS' && u.alsoTech === true ? 'yes' : 'no' }); d._i = 1; }
+  if (!d._i) { Object.assign(d, { name: u.name, role: formRole(u), hub: u.hub || HUBS[0], title: u.title || '', active: u.active === false ? 'no' : 'yes', eng: alsoEng(u) ? 'yes' : 'no' }); d._i = 1; }
   const sid = u.sid || idFromEmail(u.email || u.id), bi = budgetInfo(sid);
   if (!d._b) { d.bamt = bi.set ? String(bi.amount) : ''; d.bused = bi.set || bi.used ? bi.used.toFixed(3) : ''; d._bamt0 = d.bamt; d._bused0 = d.bused; d._b = 1; }
   const budBox = d.role !== 'TECH' ? '' : `<div class="card"><div class="sec-h" style="padding:0"><h2>Budget ${bi.year}</h2>${bi.set ? `<span class="t3 muted">${Math.round(bi.pct * 100)}% used</span>` : ''}</div>
@@ -8507,7 +8542,7 @@ SH.acct = (d, p) => {
       <span class="hint">Each request he sends is added to “used”. Rejected, cancelled, faulty or unused parts are given back, and van parts count when he uses them. Change “used so far” only to start from your own figure.</span></div>`;
   return {
     title: u.name, sub: esc(loginShow(u.email || u.id)) + (isUserLogin(u.email || u.id) ? ' · signs in with a username' : ''),
-    body: `${inp(d, 'name', 'Name *', '')}${fld('Role', roleSeg(d))}${['WS', 'WSL'].includes(d.role) ? fld('Engineer mode', segBtns(d, 'eng', [['no', 'Workshop only'], ['yes', 'Can also work as engineer']]), d.eng === 'yes' ? 'He can switch to Engineer in his profile, to ask for parts like an engineer when he works outside. No budget.' : '') : ''}${fld('Hub', hubSeg(d, 'hub'))}${inp(d, 'title', 'Title', acctTitle(d.role, d.hub))}
+    body: `${inp(d, 'name', 'Name *', '')}${fld('Role', roleSeg(d))}${['WS', 'WSL', 'TL'].includes(d.role) ? fld('Engineer mode', segBtns(d, 'eng', [['no', d.role === 'TL' ? 'Team Leader only' : 'Workshop only'], ['yes', 'Can also work as engineer']]), d.eng === 'yes' ? (d.role === 'TL' ? 'He can switch to Engineer in his profile, to ask for parts like an engineer when he attends a call himself (for example at the weekend), and back to Team Leader, where he can approve his own requests. No budget.' : 'He can switch to Engineer in his profile, to ask for parts like an engineer when he works outside. No budget.') : '') : ''}${fld('Hub', hubSeg(d, 'hub'))}${inp(d, 'title', 'Title', acctTitle(d.role, d.hub))}
       ${fld('Access', segBtns(d, 'active', [['yes', 'Can sign in'], ['no', 'No access']]), d.active === 'no' ? 'They are signed out the next time SPMS loads. Their history stays.' : '')}
       ${budBox}
       <div class="card"><div class="sec-h" style="padding:0"><h2>Password</h2></div>${isUserLogin(u.email || u.id) ? `<p class="note" style="padding:0">This person signs in with the username <b class="mono">${esc(loginShow(u.email || u.id))}</b> and has no email, so SPMS can’t send them a password link. If they forget their password, remove this account and add them again with a new username.</p>` : `<p class="note" style="padding:0">Forgot their password? SPMS emails them a link to choose a new one.</p><button class="btn sm sec" data-a="acctReset" data-id="${esc(u.email || u.id)}">${ic('lock', 'sm')}Send password email</button>`}</div>
@@ -8984,7 +9019,7 @@ async function fbAuthChanged(user) {
       sec = loadSecurity();   /* read again now that the staff entry exists (the rules let only staff read it) */
     }
     if (!d || !ROLE[d.role] || d.active === false) { fail(d && d.active === false ? 'Your access to SPMS was removed. Ask the Team Leader.' : 'Your login works, but you aren’t on the SPMS staff list yet. Ask the Team Leader to add you.'); await FB.auth.signOut().catch(() => {}); return; }
-    UI.profile = { id: d.sid || idFromEmail(email), email, role: d.role, name: d.name || email, title: d.title || roleName(d), hub: d.hub || '', full: !!(bt && bt.full && d.role === 'TL'), baseRole: d.role, wsLead: d.role === 'WS' && !!d.wsLead, alsoTech: d.role === 'WS' && d.alsoTech === true };   /* SPMS always opens in his saved role (Engineer mode: 8 Dec 2026) */
+    UI.profile = { id: d.sid || idFromEmail(email), email, role: d.role, name: d.name || email, title: d.title || roleName(d), hub: d.hub || '', full: !!(bt && bt.full && d.role === 'TL'), baseRole: d.role, wsLead: d.role === 'WS' && !!d.wsLead, alsoTech: alsoEng(d) };   /* SPMS always opens in his saved role (Engineer mode: 8 Dec 2026) */
     UI.pwDoc = d;
     await sec;
     /* older accounts with no password date yet: start the 90-day clock now (the rules let a person set only their own pwAt/mustChange) */
@@ -9168,9 +9203,9 @@ const A = {
   workAs(ds) { const me = ME(), lead = ds.v === 'WSL', stn = ds.v === 'STN', r = lead ? 'WS' : stn ? 'TECH' : ds.v; if (!me || !me.full || !ROLE[r]) return;
     if (stn && !HUBS.includes(STN_HUB)) { toast(`Add ${HUB_NAME[STN_HUB] || 'Suwaiq Hub'} (${STN_HUB}) in Database → Hubs first.`, 'bad'); return; }
     me.role = r; me.wsLead = lead; me.stn = stn ? STN_HUB : ''; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; const nm = lead ? WSL_NAME : stn ? STN_NAME : ROLE[r]; toast(r === me.baseRole ? `Back to ${nm}` : `Working as ${nm}${stn ? ' · ' + (HUB_NAME[STN_HUB] || STN_HUB) : ''}`); },   /* WSL: the Workshop Team Leader (16 Nov 2026); STN: the Station engineer at Suwaiq Hub (27 Nov 2026) */
-  /* Engineer mode (8 Dec 2026): a ticked Workshop person switches between Workshop and Engineer in his profile */
+  /* Engineer mode (8 Dec 2026): a ticked Workshop person (from 19 Dec 2026 a ticked Team Leader too) switches between his own role and Engineer in his profile */
   engMode(ds) { const me = ME(); if (!canEng(me)) return; const on = ds.v === 'TECH'; if (on === engOn(me)) return closeSheet();
-    me.role = on ? 'TECH' : 'WS'; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; toast(on ? 'Engineer mode · ask for parts like an engineer' : `Back to ${me.wsLead ? WSL_NAME : ROLE.WS}`); },
+    me.role = on ? 'TECH' : me.baseRole; UI.tab = 'todo'; closeSheet(); render(); $('#scr').scrollTop = 0; toast(on ? 'Engineer mode · ask for parts like an engineer' : `Back to ${me.baseRole === 'TL' ? ROLE.TL : me.wsLead ? WSL_NAME : ROLE.WS}`); },
   reload() { try { location.reload(); } catch (e) { toast('Close and open the link again'); } },
   headsOpen(ds) { hideHeads(); openSheet(ds.s || 'job', { id: ds.id }); },
   headsClose() { hideHeads(); },
