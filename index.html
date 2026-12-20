@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-0EJ8uSpnIXNheNCxTwLDHprCjnKycClv+uTlWy2GIUQ=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-UKk/yl6cvlQZaFeDp5NNlcZhxgDDxenZZrQ9Vn2FEiE=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261220154010">
+<meta name="spms-build" content="20261220164045">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -611,6 +611,9 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .fitr .tbl td.r { white-space: nowrap; overflow-wrap: normal; }   /* a number keeps its digits together */
 .fitr .tbl td:not(.r):not(.mono) { min-width: 6em; }   /* a text column keeps room for a whole word or name */
 .fitr .tbl td.hubq { white-space: normal; }
+.vhstock table.tbl { table-layout: fixed; width: 100%; }   /* Van & hub stock (20 Dec 2026): the same column widths in every block */
+.vhstock .tbl th:nth-child(1) { width: 34%; }
+.vhstock .tbl th:nth-child(3) { width: 20%; text-align: right; }
 .fitr .spio .tbl td { min-width: 0; }
 .fitr .tbl td.wrap { min-width: 0; }
 /* the repair description in the Workshop reports (16 Dec 2026): room to read it; on a phone it takes the whole row */
@@ -6366,10 +6369,10 @@ SH.help = d => {
 /* ==========================================================================
    Reports for the Team Leader and the Operations Manager (on screen) and the Excel workbook
    ========================================================================== */
-const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['chg', 'Chargeable cases'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
+const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['chg', 'Chargeable cases'], ['vanhub', 'Van & hub stock'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
 /* the Stock team's reports (19 Dec 2026, Mohamed): not all the reports, only these four, each with its Excel;
-   and Chargeable cases (20 Dec 2026) */
-const STOCK_REPORTS = ['sio', 'chg', 'cost', 'wsparts', 'wsio'];
+   and Chargeable cases and Van & hub stock (20 Dec 2026) */
+const STOCK_REPORTS = ['sio', 'chg', 'vanhub', 'cost', 'wsparts', 'wsio'];
 const stockRep = (me, rep) => !!me && me.role === 'STOCK' && STOCK_REPORTS.includes(rep);
 const repsFor = me => me && me.role === 'STOCK' ? REPORTS.filter(x => STOCK_REPORTS.includes(x[0])) : REPORTS;
 function reportsView(me) {
@@ -6868,20 +6871,54 @@ async function sioExcel() {
    request to closed, whatever its step now. The same columns as Spare parts out and in, then Status (where the case is
    now). In the period: asked for, sent out or back in the period. Where: the request's hub. Who: the same people as Stock
    in & out (Team Leader, Operations Manager, Workshop Team Leader, Stock). Chargeable cases with no part are only in the
-   Cash charge tab. ---------- */
+   Cash charge tab.
+   20 Dec 2026, 16:23 (Mohamed): one row per unit, not one per request: a request for 3 parts gives 3 rows, each with its own
+   serial number (and, once it came back, its own return). A return the engineer sent separately (split: true) is its own
+   request with its own rows, so its units are taken off the rows of the request it was split from. ---------- */
 const CHG_HEAD = SPIO_HEAD.slice(0, 12).concat(['Status']);
 const chgIs = j => !!j.chargeable && spioIs(j);
 const chgAt = j => +j.createdAt || 0;
 const chgHub = () => HUBS.includes(UI.chgHub) ? UI.chgHub : '';
-const chgCells = j => spioCells(j).slice(0, 12).concat([stLabel(j)]);
+/* the units of a request: one per serial number, one per piece of a part with no serial number; before it is sent out,
+   its quantity in empty units. The request's return goes on the unit it belongs to (the serial number installed, or the
+   one sent back unused), or on the first units for a part with no serial number. */
+function chgUnits(j, byId) {
+  const its = ((j.dispatch && j.dispatch.items) || []).map(t => ({ t, q: t.sn ? 1 : (+t.qty || 1) }));
+  for (const k of (j.splits || [])) {
+    const c = byId.get(k); if (!c || !c.dispatch) continue;
+    for (const t of (c.dispatch.items || [])) {
+      if (t.sn) { const x = its.find(x => x.q > 0 && x.t.sn && normSN(x.t.sn) === normSN(t.sn)); if (x) x.q = 0; continue; }
+      let n = +t.qty || 1;
+      for (const x of its) if (n > 0 && x.q > 0 && !x.t.sn && normPN(x.t.pn || j.pn) === normPN(t.pn || j.pn)) { const d = Math.min(x.q, n); x.q -= d; n -= d; }
+    }
+  }
+  const us = [];
+  for (const x of its) for (let i = 0; i < x.q; i++) us.push({ pn: x.t.pn || j.pn, sn: x.t.sn ? normSN(x.t.sn) : '', noSn: !x.t.sn && !!x.t.noSn });
+  if (!its.length) for (let i = 0; i < (jobQty(j) || 1); i++) us.push({ pn: j.pn, sn: '' });
+  const r = j.ret;
+  if (r && us.length) {
+    let n = Math.max(1, +r.qty || 1);
+    const key = normSN(r.installedSn || (r.type !== 'defective' || r.arrived ? r.sn : ''));
+    const hit = key ? us.find(u => u.sn === key) : null; if (hit) { hit.ret = true; n--; }
+    for (const u of us) if (n > 0 && !u.ret) { u.ret = true; n--; }
+  }
+  return us;
+}
+function chgUnitCells(j, u) {
+  const r = j.ret || {}, R = u.ret ? r : null, desc = normPN(u.pn) === normPN(j.pn) ? (j.desc || partName(u.pn) || '') : partName(u.pn) || '';
+  return [u.pn, desc, u.sn || (u.noSn ? 'No SN' : '× 1'), fmtD(spioOut(j)), R ? (R.noReturn ? 'No return' : fmtD(spioIn(j))) : '',
+    R ? (R.sn || (R.noReturn ? '' : R.noSn ? 'No SN' : '× 1')) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || '', stLabel(j)];
+}
 function chgRows(jobs) {
   const r = wspRange('chgMode'), hub = chgHub(), q = String(UI.chgq || '').trim().toLowerCase(), inR = t => !!t && t >= r.start && t < r.end;
-  return jobs.filter(j => chgIs(j) && (!hub || j.hub === hub) && (r.mode === 'all' || inR(chgAt(j)) || inR(spioOut(j)) || inR(spioIn(j)))
-    && (!q || [j.id].concat(chgCells(j)).join(' ').toLowerCase().includes(q))).sort((a, b) => chgAt(b) - chgAt(a));
+  const byId = new Map(jobs.map(j => [j.id, j])), out = [];
+  for (const j of jobs.filter(j => chgIs(j) && (!hub || j.hub === hub) && (r.mode === 'all' || inR(chgAt(j)) || inR(spioOut(j)) || inR(spioIn(j)))).sort((a, b) => chgAt(b) - chgAt(a)))
+    for (const u of chgUnits(j, byId)) { const cells = chgUnitCells(j, u); if (!q || [j.id].concat(cells).join(' ').toLowerCase().includes(q)) out.push({ j, cells }); }
+  return out;
 }
 function chgTable() {
   const rows = chgRows(JOBS);
-  return `<section class="blk spio chg fitc"><div class="sec-h"><h2>Chargeable cases</h2><span class="t3 muted">${rows.length}</span></div>${tbl(CHG_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${chgCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : [1, 11, 12].includes(i) ? 'wrap' : ''}" data-l="${esc(CHG_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No chargeable case with a part in this period.')}
+  return `<section class="blk spio chg fitc"><div class="sec-h"><h2>Chargeable cases</h2><span class="t3 muted">${rows.length}</span></div>${tbl(CHG_HEAD, rows.slice(0, 300).map(({ j, cells }) => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${cells.map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : [1, 11, 12].includes(i) ? 'wrap' : ''}" data-l="${esc(CHG_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No chargeable case with a part in this period.')}
     ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${allLoaded() ? '' : '<p class="note">The screen uses the requests loaded on this device. The Excel file has them all.</p>'}</section>`;
 }
 function repChg() {
@@ -6889,7 +6926,7 @@ function repChg() {
   return `${perPick('chgMode', r)}
     <div class="two"><div class="fld"><label class="lbl" for="chg-hub">Where</label><select class="inp" id="chg-hub" data-sio="chgHub"><option value="">All hubs</option>${HUBS.map(h => `<option value="${esc(h)}" ${hub === h ? 'selected' : ''}>${esc(HUB_NAME[h] || h)}</option>`).join('')}</select></div>
     <div class="fld"><label class="lbl" for="chg-q">Search</label><input class="inp" id="chg-q" data-q="chgq" value="${esc(UI.chgq || '')}" placeholder="Part, serial, customer, machine, call, person" autocomplete="off"></div></div>
-    <div class="card">${cardH('Chargeable cases · ' + (hub ? HUB_NAME[hub] : 'all hubs') + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">Every chargeable case with a part, newest first, whatever its step now: asked for, sent out or back in the period. The same columns as Spare parts out and in, then Status: where the case is now. Chargeable cases with no part are in the Cash charge tab.</span></div>
+    <div class="card">${cardH('Chargeable cases · ' + (hub ? HUB_NAME[hub] : 'all hubs') + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">Every chargeable case with a part, newest first, whatever its step now: asked for, sent out or back in the period. One row for each part (a request for 3 parts has 3 rows). The same columns as Spare parts out and in, then Status: where the case is now. Chargeable cases with no part are in the Cash charge tab.</span></div>
     <div id="live-chg" class="blk" style="gap:18px">${chgTable()}</div>
     <button class="btn" data-a="chgExcel">${ic('download', 'sm')}Download Excel · chargeable cases</button>`;
 }
@@ -6897,9 +6934,51 @@ let chgBusy = false;
 async function chgExcel() {
   const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, 'chg'))) return toast('Only the Team Leader, the Operations Manager, the Workshop Team Leader or Stock can download this.', 'bad');
   if (chgBusy) return; chgBusy = true;
-  try { const rows = chgRows(await allJobs()), hub = chgHub(); await saveSheets(`SPMS-chargeable-cases-${hub || 'all-hubs'}-${ymd(Date.now())}.xlsx`, [['Chargeable cases', CHG_HEAD, rows.map(chgCells), { boxed: true }]]); }
+  try { const rows = chgRows(await allJobs()), hub = chgHub(); await saveSheets(`SPMS-chargeable-cases-${hub || 'all-hubs'}-${ymd(Date.now())}.xlsx`, [['Chargeable cases', CHG_HEAD, rows.map(x => x.cells), { boxed: true }]]); }
   catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
   finally { chgBusy = false; }
+}
+/* ---------- Reports → Van & hub stock (20 Dec 2026, Mohamed): the parts the engineers have now: each Muscat engineer's
+   van, and the shelf of each hub outside Muscat (engineers there have no van; the shelf is shared by the engineers of
+   that hub, so it is shown once per hub, with their names). One row per part: part number, description, quantity.
+   Where: all, the vans, or one hub. Who: the same people as Stock in & out. The stock as it is now: no period. ---------- */
+const VH_HEAD = ['Part Number', 'Description', 'Quantity'];
+function vhParts(loc) {
+  const m = new Map();
+  for (const l of LINES) { if (l.loc !== loc) continue; const k = normPN(l.pn), x = m.get(k) || { pn: k, name: partName(l.pn, l.name), qty: 0 }; x.qty += qtyOf(l); m.set(k, x); }
+  return [...m.values()].filter(x => x.qty > 0).sort((a, b) => cmpVal(a.pn, b.pn));
+}
+const vhHubs = () => OUT_HUBS.filter(h => HUBS.includes(h));
+const vhWhere = () => UI.vhWhere === 'vans' || vhHubs().includes(UI.vhWhere) ? UI.vhWhere : '';
+function vhPlaces() {
+  const w = vhWhere(), out = [];
+  if (!w || w === 'vans') for (const t of vanTechs().sort((a, b) => cmpVal(a.name, b.name))) out.push({ kind: 'van', title: t.name, engs: [t.name], parts: vhParts(vanLoc(t.id)) });
+  for (const h of vhHubs()) {
+    if (w && w !== h) continue;
+    const engs = techList().filter(t => !hasVan(t.id) && engHub(t.id) === h).map(t => t.name).sort(cmpVal), parts = vhParts(h);
+    if (engs.length || parts.length) out.push({ kind: 'hub', title: HUB_NAME[h] || h, engs, parts });
+  }
+  return out;
+}
+const vhUnits = n => n + (n === 1 ? ' unit' : ' units');
+function vhTable() {
+  return vhPlaces().map(p => `<section class="blk vhstock"><div class="sec-h"><h2>${esc(p.title)}</h2><span class="t3 muted">${esc(p.kind === 'van' ? 'Van' : 'Hub shelf · ' + (p.engs.length ? p.engs.join(', ') : 'no engineer at this hub'))} · ${vhUnits(sum(p.parts, x => x.qty))}</span></div>${tbl(VH_HEAD, p.parts.map(x => `<tr><td class="mono">${esc(x.pn)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td></tr>`), p.kind === 'van' ? 'No parts in the van.' : 'No parts on this shelf.')}</section>`).join('') || '<p class="note">No engineers yet.</p>';
+}
+function repVanHub() {
+  const w = vhWhere();
+  return `<div class="fld"><label class="lbl" for="vh-where">Where</label><select class="inp" id="vh-where" data-sio="vhWhere"><option value="">All vans and hubs</option><option value="vans" ${w === 'vans' ? 'selected' : ''}>Vans (Muscat engineers)</option>${vhHubs().map(h => `<option value="${esc(h)}" ${w === h ? 'selected' : ''}>${esc(HUB_NAME[h] || h)}</option>`).join('')}</select></div>
+    <div class="card">${cardH('Van & hub stock · now', '')}<span class="hint">The parts the engineers have now: each Muscat engineer's van, and the shelf of each hub outside Muscat (engineers there have no van; the shelf is shared by the engineers of that hub).</span></div>
+    <div id="live-vh" class="blk" style="gap:18px">${vhTable()}</div>
+    ${xlBtn('vanhub', 'van & hub stock')}`;
+}
+async function vhXl() {
+  const rows = [], w = vhWhere();
+  for (const p of vhPlaces()) {
+    const place = p.kind === 'van' ? 'Van · ' + p.title : p.title, engs = p.engs.join(', ');
+    if (!p.parts.length) rows.push([place, engs, '', p.kind === 'van' ? 'No parts in the van' : 'No parts on this shelf', 0]);
+    for (const x of p.parts) rows.push([place, engs, x.pn, x.name, x.qty]);
+  }
+  return [`SPMS-van-hub-stock-${w || 'all'}-${ymd(Date.now())}.xlsx`, [['Van & hub stock', ['Van or hub', 'Engineers', 'Part Number', 'Description', 'Quantity'], rows, BOX]]];
 }
 /* ---------- Reports → Free of cost (10 Dec 2026): every part tagged free of cost to the customer, newest first ---------- */
 const FOC_HEAD = ['Tagged on', 'Part Number', 'Description', 'Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Value (OMR)', 'Tagged by', 'Note', 'Request'];
@@ -6981,7 +7060,7 @@ function repTrace() {
   if (UI.traceq && (!UI.traceRes || UI.traceRes.q !== normSN(UI.traceq))) setTimeout(runTrace, 0);
   return `${fld('Serial number', `<div class="searchbox">${ic('search')}<input class="inp mono" id="traceq" data-q="traceq" placeholder="e.g. CR19Z1111" value="${esc(UI.traceq || '')}" autocomplete="off" aria-describedby="trace-h"></div>`, '<span id="trace-h">Shows receipts, dispatches, installations, removals, returns, repairs and where it is now.</span>', 'traceq')}<div id="live-trace" aria-live="polite">${traceList()}</div>`;
 }
-const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, chg: repChg, cons: repCons, cost: repCost, foc: repFoc, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
+const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, chg: repChg, vanhub: repVanHub, cons: repCons, cost: repCost, foc: repFoc, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
 
 /* ---------- Download Excel for the reports that had none (16 Dec 2026, Mohamed: the Team Leaders and the Workshop
    Team Leader extract every report for the period they choose). Each file has the report's tables, every row (not only
@@ -7066,7 +7145,7 @@ async function auditXl() {
   const rows = (await ledgerAll()).filter(e => inPer(r, e.at) && (!q || [e.t, e.pn, e.sn, e.from, e.to, e.ref, e.note, e.by].join(' ').toLowerCase().includes(q))).sort((a, b) => b.at - a.at);
   return [`SPMS-audit-log-${perFile(r)}.xlsx`, [['Audit log', LOG_HEAD, rows.map(logRow), BOX]]];
 }
-const REP_XL = { returns: retXl, stock: stockXl, eng: engXl, moves: movXl, cons: consXl, cost: costXl, trace: traceXl, audit: auditXl };
+const REP_XL = { vanhub: vhXl, returns: retXl, stock: stockXl, eng: engXl, moves: movXl, cons: consXl, cost: costXl, trace: traceXl, audit: auditXl };
 let repXlBusy = false;
 async function repExcel(rep) {
   const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, rep))) return toast('Only the Team Leader, the Operations Manager or the Workshop Team Leader can download this.', 'bad');
