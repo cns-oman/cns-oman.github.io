@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-yAVHcYAu39gU4tQkXSmYz6UqfQL1gFz4SrvjoP8hbZc=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-aQTZyeOZYGV/X/ZKdVIxBBmNU0NG2cWnoWWks8Q503k=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261219235846">
+<meta name="spms-build" content="20261220134517">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -605,10 +605,12 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .fitr .tbl td.mono { font-size: 11px; white-space: nowrap; overflow-wrap: normal; }   /* part numbers, serial numbers and references stay whole */
 .fitr .spio .tbl td.mono { white-space: normal; overflow-wrap: anywhere; }   /* Spare parts out and in keeps its set column widths (10 Dec 2026) */
 .spio table.tbl { table-layout: fixed; }
-.spio .tbl th:nth-child(1) { width: 8.5%; } .spio .tbl th:nth-child(2), .spio .tbl th:nth-child(3) { width: 9.5%; }
-.spio .tbl th:nth-child(4), .spio .tbl th:nth-child(5) { width: 8%; } .spio .tbl th:nth-child(6) { width: 9%; }
-.spio .tbl th:nth-child(7), .spio .tbl th:nth-child(8), .spio .tbl th:nth-child(10) { width: 7.5%; }
-.spio .tbl th:nth-child(9) { width: 7%; } .spio .tbl th:nth-child(11) { width: 6.5%; } .spio .tbl th:nth-child(12) { width: 11.5%; }
+/* 20 Dec 2026: 13 columns (Chargeable last; in Chargeable cases, Status last) */
+.spio .tbl th:nth-child(1) { width: 8%; } .spio .tbl th:nth-child(2) { width: 8.5%; } .spio .tbl th:nth-child(3) { width: 9%; }
+.spio .tbl th:nth-child(4), .spio .tbl th:nth-child(5) { width: 7.5%; } .spio .tbl th:nth-child(6) { width: 8.5%; } .spio .tbl th:nth-child(7) { width: 7.5%; }
+.spio .tbl th:nth-child(8), .spio .tbl th:nth-child(10) { width: 7%; }
+.spio .tbl th:nth-child(9) { width: 6.5%; } .spio .tbl th:nth-child(11) { width: 6%; } .spio .tbl th:nth-child(12) { width: 10%; } .spio .tbl th:nth-child(13) { width: 7%; }
+.spio.chg .tbl th:nth-child(12) { width: 9%; } .spio.chg .tbl th:nth-child(13) { width: 8%; }
 @container (max-width: 879px) {
   .fitr .t-wide table.tbl, .fitr .t-wide .tbl tbody { display: block; }
   .fitr .t-wide .tbl thead { display: none; }
@@ -6350,9 +6352,10 @@ SH.help = d => {
 /* ==========================================================================
    Reports for the Team Leader and the Operations Manager (on screen) and the Excel workbook
    ========================================================================== */
-const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
-/* the Stock team's reports (19 Dec 2026, Mohamed): not all the reports, only these four, each with its Excel */
-const STOCK_REPORTS = ['sio', 'cost', 'wsparts', 'wsio'];
+const REPORTS = [['dash', 'Dashboard'], ['returns', 'Returns'], ['sla', 'SLA'], ['stock', 'Stock levels'], ['eng', 'Engineers'], ['moves', 'Movements'], ['sio', 'Stock in & out'], ['chg', 'Chargeable cases'], ['cons', 'Consumption'], ['cost', 'Repair cost'], ['foc', 'Free of cost'], ['wsperf', 'Workshop performance'], ['wsparts', 'Repaired parts'], ['wsio', 'Workshop in & out'], ['trace', 'Serial trace'], ['audit', 'Audit log']];
+/* the Stock team's reports (19 Dec 2026, Mohamed): not all the reports, only these four, each with its Excel;
+   and Chargeable cases (20 Dec 2026) */
+const STOCK_REPORTS = ['sio', 'chg', 'cost', 'wsparts', 'wsio'];
 const stockRep = (me, rep) => !!me && me.role === 'STOCK' && STOCK_REPORTS.includes(rep);
 const repsFor = me => me && me.role === 'STOCK' ? REPORTS.filter(x => STOCK_REPORTS.includes(x[0])) : REPORTS;
 function reportsView(me) {
@@ -6791,8 +6794,9 @@ const sioWhere = () => sioHub() ? HUB_NAME[sioHub()] : 'all hubs';
 /* Spare parts out and in (Mohamed, 5 Dec 2026): in Stock in & out, one row for each part sent out for a machine (a request
    for a machine, or a part used from the van): Date Out = when it left Stock, the hub shelf or the van (dispatch.at);
    Date In = when Stock received the part that came back (ret.hubAt). Same period, Where (the request's hub) and search
-   as the rest of the report. Van stock and hub stock requests, refills and Workshop parts are only in Moves. */
-const SPIO_HEAD = ['Part Number', 'Description', 'Serial No', 'Date Out', 'Date In', 'Return Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Engineer Comments/Error Description'];
+   as the rest of the report. Van stock and hub stock requests, refills and Workshop parts are only in Moves.
+   20 Dec 2026 (Mohamed): a last column, Chargeable (Yes / No), says whether it is a chargeable case. */
+const SPIO_HEAD = ['Part Number', 'Description', 'Serial No', 'Date Out', 'Date In', 'Return Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Engineer Comments/Error Description', 'Chargeable'];
 const spioOut = j => (j.dispatch && +j.dispatch.at) || 0;
 const spioIn = j => (j.ret && +j.ret.hubAt) || 0;
 const spioIs = j => (j.type === 'req' && !j.forVan && !j.forHub) || j.type === 'van';
@@ -6800,7 +6804,7 @@ function spioCells(j) {
   const d = j.dispatch || {}, its = d.items || [], r = j.ret || {}, pn = (its[0] || {}).pn || j.pn;
   const sns = its.map(t => t.sn).filter(Boolean), noSn = its.some(t => t.noSn);   /* No SN (17 Dec 2026) */
   return [pn, j.desc || partName(pn) || '', sns.length ? sns.join(', ') + (noSn ? ', No SN' : '') : noSn ? noSnTxt(jobQty(j)) : '× ' + jobQty(j), fmtD(spioOut(j)), r.noReturn ? 'No return' : fmtD(spioIn(j)),
-    j.ret ? (r.sn || (r.noReturn ? '' : r.noSn ? noSnTxt(r.qty || 1) : '× ' + (r.qty || 1))) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || ''];
+    j.ret ? (r.sn || (r.noReturn ? '' : r.noSn ? noSnTxt(r.qty || 1) : '× ' + (r.qty || 1))) : '', j.customer || '', j.site || '', j.machine || '', j.techName || '', j.scn || '', r.issue || j.note || '', j.chargeable ? 'Yes' : 'No'];
 }
 function spioRows(jobs) {
   const r = wspRange('sioMode'), hub = sioHub(), q = String(UI.sioq || '').trim().toLowerCase(), inR = t => t >= r.start && t < r.end;
@@ -6809,7 +6813,7 @@ function spioRows(jobs) {
 }
 function spioTable() {
   const rows = spioRows(JOBS);
-  /* 10 Dec 2026: the section's class spio makes all 12 columns fit the screen (head.html); data-l is the column name,
+  /* 10 Dec 2026: the section's class spio makes all the columns (13 from 20 Dec 2026) fit the screen (head.html); data-l is the column name,
      shown above each value on a phone, where each part is a block instead of a table row */
   return `<section class="blk spio fitc"><div class="sec-h"><h2>Spare parts out and in</h2><span class="t3 muted">${rows.length}</span></div>${tbl(SPIO_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${spioCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : i === 11 || i === 1 ? 'wrap' : ''}" data-l="${esc(SPIO_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No parts went out for a machine in this period.')}
     ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${allLoaded() ? '' : '<p class="note">The screen uses the requests loaded on this device. The Excel file has them all.</p>'}</section>`;
@@ -6844,6 +6848,43 @@ async function sioExcel() {
       ['Moves', ['When', 'In / out', 'Units', 'Event', 'Part number', 'Part name', 'Serial number', 'From', 'To', 'By', 'Reference', 'Note'], rows.map(({ e, d }) => [fmtDT(e.at), d > 0 ? 'In' : 'Out', Math.abs(d), eng(e.t), e.pn, partName(e.pn) || '', e.sn || '', locName(e.from), locName(e.to), e.by || '', e.ref || '', eng(e.note || '')])]]);
   } catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
   finally { sioBusy = false; }
+}
+/* ---------- Reports → Chargeable cases (20 Dec 2026, Mohamed): every chargeable case with a part, newest first, from the
+   request to closed, whatever its step now. The same columns as Spare parts out and in, then Status (where the case is
+   now). In the period: asked for, sent out or back in the period. Where: the request's hub. Who: the same people as Stock
+   in & out (Team Leader, Operations Manager, Workshop Team Leader, Stock). Chargeable cases with no part are only in the
+   Cash charge tab. ---------- */
+const CHG_HEAD = SPIO_HEAD.slice(0, 12).concat(['Status']);
+const chgIs = j => !!j.chargeable && spioIs(j);
+const chgAt = j => +j.createdAt || 0;
+const chgHub = () => HUBS.includes(UI.chgHub) ? UI.chgHub : '';
+const chgCells = j => spioCells(j).slice(0, 12).concat([stLabel(j)]);
+function chgRows(jobs) {
+  const r = wspRange('chgMode'), hub = chgHub(), q = String(UI.chgq || '').trim().toLowerCase(), inR = t => !!t && t >= r.start && t < r.end;
+  return jobs.filter(j => chgIs(j) && (!hub || j.hub === hub) && (r.mode === 'all' || inR(chgAt(j)) || inR(spioOut(j)) || inR(spioIn(j)))
+    && (!q || [j.id].concat(chgCells(j)).join(' ').toLowerCase().includes(q))).sort((a, b) => chgAt(b) - chgAt(a));
+}
+function chgTable() {
+  const rows = chgRows(JOBS);
+  return `<section class="blk spio chg fitc"><div class="sec-h"><h2>Chargeable cases</h2><span class="t3 muted">${rows.length}</span></div>${tbl(CHG_HEAD, rows.slice(0, 300).map(j => `<tr data-a="sheet" data-s="job" data-id="${esc(j.id)}" tabindex="0">${chgCells(j).map((c, i) => `<td class="${[0, 2, 5, 8, 10].includes(i) ? 'mono' : [1, 11, 12].includes(i) ? 'wrap' : ''}" data-l="${esc(CHG_HEAD[i])}">${esc(c)}</td>`).join('')}</tr>`), 'No chargeable case with a part in this period.')}
+    ${rows.length > 300 ? `<p class="note">Showing the newest 300 of ${rows.length}. The Excel file has them all.</p>` : ''}${allLoaded() ? '' : '<p class="note">The screen uses the requests loaded on this device. The Excel file has them all.</p>'}</section>`;
+}
+function repChg() {
+  const r = wspRange('chgMode'), hub = chgHub(); needJobsFrom(r.start);
+  return `${perPick('chgMode', r)}
+    <div class="two"><div class="fld"><label class="lbl" for="chg-hub">Where</label><select class="inp" id="chg-hub" data-sio="chgHub"><option value="">All hubs</option>${HUBS.map(h => `<option value="${esc(h)}" ${hub === h ? 'selected' : ''}>${esc(HUB_NAME[h] || h)}</option>`).join('')}</select></div>
+    <div class="fld"><label class="lbl" for="chg-q">Search</label><input class="inp" id="chg-q" data-q="chgq" value="${esc(UI.chgq || '')}" placeholder="Part, serial, customer, machine, call, person" autocomplete="off"></div></div>
+    <div class="card">${cardH('Chargeable cases · ' + (hub ? HUB_NAME[hub] : 'all hubs') + ' · ' + (r.mode === 'all' ? 'all time' : rangeText(r)), '')}<span class="hint">Every chargeable case with a part, newest first, whatever its step now: asked for, sent out or back in the period. The same columns as Spare parts out and in, then Status: where the case is now. Chargeable cases with no part are in the Cash charge tab.</span></div>
+    <div id="live-chg" class="blk" style="gap:18px">${chgTable()}</div>
+    <button class="btn" data-a="chgExcel">${ic('download', 'sm')}Download Excel · chargeable cases</button>`;
+}
+let chgBusy = false;
+async function chgExcel() {
+  const me = ME(); if (!me || (!['TL', 'MGR'].includes(me.role) && !isWsLead(me) && !stockRep(me, 'chg'))) return toast('Only the Team Leader, the Operations Manager, the Workshop Team Leader or Stock can download this.', 'bad');
+  if (chgBusy) return; chgBusy = true;
+  try { const rows = chgRows(await allJobs()), hub = chgHub(); await saveSheets(`SPMS-chargeable-cases-${hub || 'all-hubs'}-${ymd(Date.now())}.xlsx`, [['Chargeable cases', CHG_HEAD, rows.map(chgCells), { boxed: true }]]); }
+  catch (e) { if (!(e && e.code === 'declined')) toast(e.message || 'Download failed', 'bad'); }
+  finally { chgBusy = false; }
 }
 /* ---------- Reports → Free of cost (10 Dec 2026): every part tagged free of cost to the customer, newest first ---------- */
 const FOC_HEAD = ['Tagged on', 'Part Number', 'Description', 'Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Value (OMR)', 'Tagged by', 'Note', 'Request'];
@@ -6925,7 +6966,7 @@ function repTrace() {
   if (UI.traceq && (!UI.traceRes || UI.traceRes.q !== normSN(UI.traceq))) setTimeout(runTrace, 0);
   return `${fld('Serial number', `<div class="searchbox">${ic('search')}<input class="inp mono" id="traceq" data-q="traceq" placeholder="e.g. CR19Z1111" value="${esc(UI.traceq || '')}" autocomplete="off" aria-describedby="trace-h"></div>`, '<span id="trace-h">Shows receipts, dispatches, installations, removals, returns, repairs and where it is now.</span>', 'traceq')}<div id="live-trace" aria-live="polite">${traceList()}</div>`;
 }
-const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, cons: repCons, cost: repCost, foc: repFoc, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
+const REPORT_FN = { dash: repDash, returns: repReturns, stock: repStock, eng: repEng, moves: repMoves, sio: repStockIo, chg: repChg, cons: repCons, cost: repCost, foc: repFoc, wsperf: repWsPerf, wsparts: repWsParts, wsio: repWsIo, trace: repTrace, audit: repAudit };
 
 /* ---------- Download Excel for the reports that had none (16 Dec 2026, Mohamed: the Team Leaders and the Workshop
    Team Leader extract every report for the period they choose). Each file has the report's tables, every row (not only
@@ -7593,7 +7634,7 @@ function repWsPerf() {
    choices on every report, and Custom for any From – To (never past today). UI[key] is the choice, UI[key + 'From'] and
    UI[key + 'To'] the custom dates (yyyy-mm-dd). PER_DEF is each report's period before anyone picks one. ---------- */
 const WSP_RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['month', 'This month'], ['year', 'This year'], ['all', 'All'], ['custom', 'Custom']];
-const PER_DEF = { wspMode: '30', wioMode: '30', sioMode: '30', focMode: '30', slaP: '30', movMode: '30', engrMode: 'all', consMode: 'all', costMode: 'all', retMode: 'all', auditMode: 'all' };
+const PER_DEF = { wspMode: '30', wioMode: '30', sioMode: '30', chgMode: '30', focMode: '30', slaP: '30', movMode: '30', engrMode: 'all', consMode: 'all', costMode: 'all', retMode: 'all', auditMode: 'all' };
 function perCustom(key) {   /* the custom From – To: a missing day is filled in, To is never past today, From never after To */
   const today = dayStart(Date.now());
   let s = fromYmd(UI[key + 'From']), e = fromYmd(UI[key + 'To']);
@@ -9115,6 +9156,8 @@ const A = {
   wioExcel() { wioExcel(); },
   sioMode(ds) { perSet('sioMode', ds.v); },
   focMode(ds) { perSet('focMode', ds.v); },   /* Free of cost (10 Dec 2026) */
+  chgMode(ds) { perSet('chgMode', ds.v); },   /* Chargeable cases (20 Dec 2026) */
+  chgExcel() { chgExcel(); },
   focExcel() { focExcel(); },
   sioExcel() { sioExcel(); },
   wsPerfExcel() { wsPerfExcel(); },
@@ -9285,6 +9328,7 @@ function liveSearch(k) {
   else if (k === 'wspq') { const c = $('#live-wsp'); if (c) c.innerHTML = wspList(); }
   else if (k === 'wioq') { const c = $('#live-wio'); if (c) c.innerHTML = wioList(); }
   else if (k === 'sioq') { const c = $('#live-sio'); if (c) c.innerHTML = sioList(); }
+  else if (k === 'chgq') { const c = $('#live-chg'); if (c) c.innerHTML = chgTable(); }
 }
 document.addEventListener('input', e => {
   const el = e.target; if (!el.dataset) return;
