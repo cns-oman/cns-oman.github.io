@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-j9HvHbmiVMKay2u3SyRgDUk6hSEJsJnJS+FPYbloKzQ=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-4EXCNKH735ZgRmKkb2m2l3pioh7Ax+JBuU7HncNwCpc=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261221095706">
+<meta name="spms-build" content="20261221115006">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -612,8 +612,10 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; font-varian
 .fitr .tbl td:not(.r):not(.mono) { min-width: 6em; }   /* a text column keeps room for a whole word or name */
 .fitr .tbl td.hubq { white-space: normal; }
 .vhstock table.tbl { table-layout: fixed; width: 100%; }   /* Van & hub stock (20 Dec 2026): the same column widths in every block */
-.vhstock .tbl th:nth-child(1) { width: 34%; }
-.vhstock .tbl th:nth-child(3) { width: 20%; text-align: right; }
+.vhstock .tbl th:nth-child(1) { width: 28%; }
+.vhstock .tbl th:nth-child(3) { width: 26%; }   /* Serial No (21 Dec 2026) */
+.vhstock .tbl th:nth-child(4) { width: 13%; text-align: right; }
+.fitr .vhstock .tbl td.mono { white-space: normal; overflow-wrap: anywhere; }   /* a long part or serial number wraps inside its cell on a phone */
 .fitr .spio .tbl td { min-width: 0; }
 .fitr .tbl td.wrap { min-width: 0; }
 /* the repair description in the Workshop reports (16 Dec 2026): room to read it; on a phone it takes the whole row */
@@ -6941,13 +6943,22 @@ async function chgExcel() {
 }
 /* ---------- Reports → Van & hub stock (20 Dec 2026, Mohamed): the parts the engineers have now: each Muscat engineer's
    van, and the shelf of each hub outside Muscat (engineers there have no van; the shelf is shared by the engineers of
-   that hub, so it is shown once per hub, with their names). One row per part: part number, description, quantity.
-   Where: all, the vans, or one hub. Who: the same people as Stock in & out. The stock as it is now: no period. ---------- */
-const VH_HEAD = ['Part Number', 'Description', 'Quantity'];
+   that hub, so it is shown once per hub, with their names). Where: all, the vans, or one hub. Who: the same people as
+   Stock in & out. The stock as it is now: no period.
+   21 Dec 2026 (Mohamed): with the serial numbers: one row for each serial number (quantity 1); the units of a part that
+   have no serial number stay one row with their quantity. ---------- */
+const VH_HEAD = ['Part Number', 'Description', 'Serial No', 'Qty'];   /* on screen; the Excel sheet says Quantity */
 function vhParts(loc) {
-  const m = new Map();
-  for (const l of LINES) { if (l.loc !== loc) continue; const k = normPN(l.pn), x = m.get(k) || { pn: k, name: partName(l.pn, l.name), qty: 0 }; x.qty += qtyOf(l); m.set(k, x); }
-  return [...m.values()].filter(x => x.qty > 0).sort((a, b) => cmpVal(a.pn, b.pn));
+  const rows = [], bulk = new Map();
+  for (const l of LINES) {
+    if (l.loc !== loc) continue;
+    const k = normPN(l.pn), name = partName(l.pn, l.name);
+    if (l.sn) { rows.push({ pn: k, name, sn: String(l.sn), qty: 1 }); continue; }
+    const x = bulk.get(k) || { pn: k, name, sn: '', qty: 0 }; x.qty += qtyOf(l); bulk.set(k, x);
+  }
+  for (const x of bulk.values()) if (x.qty > 0) rows.push(x);
+  /* by part number; for one part its serial numbers in order, then its units with no serial number */
+  return rows.sort((a, b) => cmpVal(a.pn, b.pn) || (!a.sn) - (!b.sn) || cmpVal(a.sn, b.sn));
 }
 const vhHubs = () => OUT_HUBS.filter(h => HUBS.includes(h));
 const vhWhere = () => UI.vhWhere === 'vans' || vhHubs().includes(UI.vhWhere) ? UI.vhWhere : '';
@@ -6963,7 +6974,7 @@ function vhPlaces() {
 }
 const vhUnits = n => n + (n === 1 ? ' unit' : ' units');
 function vhTable() {
-  return vhPlaces().map(p => `<section class="blk vhstock"><div class="sec-h"><h2>${esc(p.title)}</h2><span class="t3 muted">${esc(p.kind === 'van' ? 'Van' : 'Hub shelf · ' + (p.engs.length ? p.engs.join(', ') : 'no engineer at this hub'))} · ${vhUnits(sum(p.parts, x => x.qty))}</span></div>${tbl(VH_HEAD, p.parts.map(x => `<tr><td class="mono">${esc(x.pn)}</td><td>${esc(x.name)}</td><td class="r">${x.qty}</td></tr>`), p.kind === 'van' ? 'No parts in the van.' : 'No parts on this shelf.')}</section>`).join('') || '<p class="note">No engineers yet.</p>';
+  return vhPlaces().map(p => `<section class="blk vhstock"><div class="sec-h"><h2>${esc(p.title)}</h2><span class="t3 muted">${esc(p.kind === 'van' ? 'Van' : 'Hub shelf · ' + (p.engs.length ? p.engs.join(', ') : 'no engineer at this hub'))} · ${vhUnits(sum(p.parts, x => x.qty))}</span></div>${tbl(VH_HEAD, p.parts.map(x => `<tr><td class="mono">${esc(x.pn)}</td><td>${esc(x.name)}</td><td class="mono">${esc(x.sn)}</td><td class="r">${x.qty}</td></tr>`), p.kind === 'van' ? 'No parts in the van.' : 'No parts on this shelf.')}</section>`).join('') || '<p class="note">No engineers yet.</p>';
 }
 function repVanHub() {
   const w = vhWhere();
@@ -6976,10 +6987,10 @@ async function vhXl() {
   const rows = [], w = vhWhere();
   for (const p of vhPlaces()) {
     const place = p.kind === 'van' ? 'Van · ' + p.title : p.title, engs = p.engs.join(', ');
-    if (!p.parts.length) rows.push([place, engs, '', p.kind === 'van' ? 'No parts in the van' : 'No parts on this shelf', 0]);
-    for (const x of p.parts) rows.push([place, engs, x.pn, x.name, x.qty]);
+    if (!p.parts.length) rows.push([place, engs, '', p.kind === 'van' ? 'No parts in the van' : 'No parts on this shelf', '', 0]);
+    for (const x of p.parts) rows.push([place, engs, x.pn, x.name, x.sn, x.qty]);
   }
-  return [`SPMS-van-hub-stock-${w || 'all'}-${ymd(Date.now())}.xlsx`, [['Van & hub stock', ['Van or hub', 'Engineers', 'Part Number', 'Description', 'Quantity'], rows, BOX]]];
+  return [`SPMS-van-hub-stock-${w || 'all'}-${ymd(Date.now())}.xlsx`, [['Van & hub stock', ['Van or hub', 'Engineers', 'Part Number', 'Description', 'Serial No', 'Quantity'], rows, BOX]]];
 }
 /* ---------- Reports → Free of cost (10 Dec 2026): every part tagged free of cost to the customer, newest first ---------- */
 const FOC_HEAD = ['Tagged on', 'Part Number', 'Description', 'Serial No', 'Customer', 'Location', 'Machine ID', 'Engineer', 'Call Log#', 'Value (OMR)', 'Tagged by', 'Note', 'Request'];
