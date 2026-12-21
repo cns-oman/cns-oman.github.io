@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-FPy1CgSrHA2n7n+Wa39u+czNJSdWKTayVgMieuIc8/o=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-j9HvHbmiVMKay2u3SyRgDUk6hSEJsJnJS+FPYbloKzQ=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261220170907">
+<meta name="spms-build" content="20261221095706">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -5351,6 +5351,7 @@ function photoView(src) {
   $('#app').appendChild(v); v.querySelector('.pv-x').focus(); queueBack();
 }
 function photoClose() { const v = $('#pv'); if (!v) return; v.remove(); const f = UI.pvFrom; UI.pvFrom = null; if (f && document.contains(f)) f.focus({ preventScroll: true }); queueBack(); }
+/* New request. 21 Dec 2026 (Mohamed): Requesting from hub is the first field, before the part number. */
 SH.new = d => {
   if (d._review) return newReview(d);
   if (!d.qty) d.qty = 1; if (!d.urgency) d.urgency = 'normal'; if (d.forVan == null) d.forVan = ''; if (!HUBS.includes(d.hub)) { d.hub = myHub(); d._hubGps = false; }
@@ -5369,7 +5370,8 @@ SH.new = d => {
   const partList = parts.length ? `<div class="list card" style="padding:0;margin-bottom:10px">${parts.map((pt, i) => `<div class="row"><span class="lead info">${ic('box', 'sm')}</span><div class="main"><div class="t1">${tag(pt.pn)} <span class="num">× ${pt.qty}</span></div><div class="t3">${esc(pt.desc || partName(pt.pn) || '')}</div></div><button class="btn sm sec" data-a="delPart" data-i="${i}" aria-label="Remove part">${ic('x', 'sm')}</button></div>`).join('')}</div>` : '';
   return {
     title: 'New request', sub: forHub ? 'For your hub · goes to the Team Leader' : forVan ? 'For your van · goes to the Team Leader' : 'Goes to the Team Leader',
-    body: `${parts.length ? `<div class="sec-h" style="padding:0"><h2>Parts in this request · ${parts.length}</h2></div>` : ''}${partList}
+    body: `${forHub ? '' : fld('Requesting from hub *', hubSeg(d, 'hub'), d._hubGps && !(d._picked && d._picked.hub) ? 'Nearest hub to your location. Change it if needed.' : 'Your hub. Change it if you request from another hub.')}
+      ${parts.length ? `<div class="sec-h" style="padding:0"><h2>Parts in this request · ${parts.length}</h2></div>` : ''}${partList}
       ${inp(d, 'pn', 'Part number' + star, 'Type it, or search below', { mono: true, live: 'pnsug', auto: 'pn' })}<div id="live-pnsug" aria-live="polite">${pnSuggest(d)}</div>${inp(d, 'desc', 'Part description', 'Type to search, e.g. card reader', { live: 'descsug' })}<div id="live-descsug" aria-live="polite">${descSuggest(d)}</div>
       ${fld('Quantity' + star, `<div class="stepper" role="group" aria-label="Quantity"><button type="button" data-a="step" data-k="qty" data-delta="-1" aria-label="Less"${d.qty <= 1 ? ' disabled' : ''}>−</button><output class="num">${d.qty}</output><button type="button" data-a="step" data-k="qty" data-delta="1" aria-label="More"${d.qty >= 99 ? ' disabled' : ''}>+</button></div>`)}
       <button class="btn sec" data-a="addPart">${ic('plus', 'sm')}Add another part${forVan ? '' : ' for the same machine'}</button>
@@ -5381,7 +5383,6 @@ SH.new = d => {
       <div class="two">${inp(d, 'model', 'Machine model', 'e.g. DN Series 200')}${inp(d, 'customer', 'Customer / bank', '')}</div>${inp(d, 'contract', 'AMC / lease contract', 'Optional', { mono: true })}
       ${gpsBox}
       ${inp(d, 'site', 'Site / delivery address', 'Branch, building, street', { hint: 'Needed without GPS' })}`}
-      ${forHub ? '' : fld('Requesting from hub *', hubSeg(d, 'hub'), d._hubGps && !(d._picked && d._picked.hub) ? 'Nearest hub to your location. Change it if needed.' : 'Your hub. Change it if you request from another hub.')}
       ${fld('Urgency', segBtns(d, 'urgency', [['normal', 'Normal'], ['urgent', 'Urgent (machine down)']]))}
       ${area(d, 'note', 'Note', 'Optional')}
       ${photoField(d, 'photos', 'Photos', false)}`,
@@ -7625,13 +7626,17 @@ function whereRows() {
 const WM_W = 640, WM_H = 360, WM_PAD = 48;
 const wmX = (lng, z) => (lng + 180) / 360 * 256 * 2 ** z;
 const wmY = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+/* 21 Dec 2026 (Mohamed): the map shows also before anyone shares a place: then it shows the whole of Oman (Musandam in the
+   north, Dhofar in the south, Ras al Hadd in the east, the western border), with no pins */
+const WHERE_OMAN = [{ lat: 26.4, lng: 56.3 }, { lat: 16.6, lng: 53.1 }, { lat: 22.5, lng: 59.8 }, { lat: 19.0, lng: 52.0 }];
 function whereMap(rows) {
+  const fitTo = rows.length ? rows : WHERE_OMAN;
   let z = 15;
   for (; z > 4; z--) {
-    const xs = rows.map(w => wmX(+w.lng, z)), ys = rows.map(w => wmY(+w.lat, z));
+    const xs = fitTo.map(w => wmX(+w.lng, z)), ys = fitTo.map(w => wmY(+w.lat, z));
     if (Math.max(...xs) - Math.min(...xs) <= WM_W - 2 * WM_PAD && Math.max(...ys) - Math.min(...ys) <= WM_H - 2 * WM_PAD) break;
   }
-  const xs = rows.map(w => wmX(+w.lng, z)), ys = rows.map(w => wmY(+w.lat, z));
+  const xs = fitTo.map(w => wmX(+w.lng, z)), ys = fitTo.map(w => wmY(+w.lat, z));
   const left = (Math.min(...xs) + Math.max(...xs)) / 2 - WM_W / 2, top = (Math.min(...ys) + Math.max(...ys)) / 2 - WM_H / 2, n = 2 ** z;
   let tiles = '';
   for (let tx = Math.floor(left / 256); tx <= Math.floor((left + WM_W) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + WM_H) / 256); ty++) {
@@ -7647,7 +7652,7 @@ function whereBody() {
   const all = techList().filter(t => S.all || (S.eng ? t.id === S.eng : t.hub === S.hub)), seen = new Set(rows.map(w => w.sid));
   const none = all.filter(t => !seen.has(t.id)).map(t => t.name).sort();
   const live = rows.filter(w => w.live).length;
-  return `${rows.length ? whereMap(rows) : '<p class="note" style="padding:0">No engineer has shared a location yet. It starts when an engineer opens SPMS and taps OK on the location note.</p>'}
+  return `${whereMap(rows)}${rows.length ? '' : '<p class="note" style="padding:0">No engineer has shared a location yet. It starts when an engineer opens SPMS and taps OK on the location note.</p>'}
     ${rows.length ? `<div class="wlist">${rows.map(w => `<div class="wrow${w.live ? ' live' : ''}" data-sid="${esc(w.sid)}"><span class="wdot"></span><div class="main"><b>${esc(w.name || w.sid)}</b><span class="s">${esc(HUB_NAME[w.hub] || w.hub || '')}${w.hub ? ' · ' : ''}${w.live ? 'Live' : 'Last seen ' + esc(rel(+w.at))} · ${esc(fmtDT(+w.at))}${+w.acc ? ' · ±' + nf(+w.acc) + ' m' : ''}</span></div><a href="${mapsUrl(w)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`).join('')}</div>` : ''}
     ${none.length ? `<p class="note" style="padding:0">No location yet: ${esc(none.join(', '))}.</p>` : ''}
     <p class="note" style="padding:0">Live = SPMS open on his phone in the last 15 minutes (${live} now). A web app can't send a place when SPMS is closed or the phone is locked, so older places show how long ago they were.</p>`;
