@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-4EXCNKH735ZgRmKkb2m2l3pioh7Ax+JBuU7HncNwCpc=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VIpxtmnUXZhiXvBDmB3h17GGZln6N7woh7bXWQCKD9I=' 'sha256-1rqPsFsU5Q73YRjLpFfsC0cVIY5FJLe1O+EAWdpiZ58=' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.gstatic.com https://cdnjs.cloudflare.com https://push.test; frame-src 'self' https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SPMS Oman: spare parts for ATM and CDM field service · CNS Middle East">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SPMS Oman">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="spms-build" content="20261221115006">
+<meta name="spms-build" content="20261222051918">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
@@ -2155,6 +2155,24 @@ const levelOf = (q, mn, mx) => mn && q < mn ? 'low' : mx && q > mx ? 'over' : mn
 
 /* ---------- stock lines ---------- */
 async function snInStock(sn) { sn = normSN(sn); if (!sn) return null; const r = await api.query('lines', { where: [['sn', '==', sn]], limit: 1 }); return r[0] || null; }
+/* 22 Dec 2026 (Mohamed, SN 10000919698): a serial number Stock types for a part it sends must not already be on a stock line
+   (it stayed at the hub while the part went out, and the engineer then could not confirm it), and Stock can't receive a
+   serial number that is on its way to an engineer or a hub. */
+function typedSnInStock(sn, pn, picked, listed) {
+  const l = LINES.find(x => normSN(x.sn) === sn); if (!l) return;
+  if ((picked || []).includes(l.key)) throw E(`Serial number ${sn} is already picked from the list. Don't type it as well.`);
+  if ((listed || []).includes(l.key)) throw E(`Serial number ${sn} is in the inventory (${locName(l.loc)}). Pick it from the list instead of typing it.`);
+  throw E(`Serial number ${sn} is already in the inventory (${locName(l.loc)}${normPN(l.pn) === normPN(pn) ? '' : ', part ' + l.pn}). Sort that out first.`);
+}
+const ON_THE_WAY = ['DRV_COUR', 'DISPATCHED', 'REPL_CONF'];
+function snOnTheWay(sn) {
+  sn = normSN(sn); if (!sn) return null;
+  return JOBS.find(j => j.open !== false && ON_THE_WAY.includes(j.status) && ((j.dispatch && j.dispatch.items) || []).some(t => normSN(t.sn) === sn)) || null;
+}
+function onTheWayMsg(sn, j) {
+  const to = j.type === 'hubrep' ? HUB_NAME[j.to] || j.to : j.forHub ? `${j.techName} (${HUB_NAME[j.hub] || j.hub} shelf)` : j.techName;
+  return `Serial number ${sn} is on its way to ${to} (request ${j.id}). It can't be received into stock.`;
+}
 function lineBase(loc, pn, o, a) {
   const base = { loc, pn, name: o.name || partName(pn), cond: o.cond || 'New', bin: o.bin || '', note: o.note || '', source: o.source || '', addedAt: Date.now(), addedBy: (a || actor()).by };
   if (isVan(loc)) base.techName = techName(loc.slice(4));
@@ -2224,6 +2242,7 @@ async function receiveParts(d) {
   if (sns.length && sns.length !== qty) throw E(`Quantity is ${qty} but you listed ${sns.length} serial number${sns.length === 1 ? '' : 's'}.`);
   let price = null; if (d.price !== '' && d.price != null) { price = +d.price; if (!(price >= 0)) throw E('Unit price must be 0 or more.'); }
   for (const sn of sns) { const dup = await snInStock(sn); if (dup) throw E(`Serial number ${sn} is already in the inventory (${locName(dup.loc)}).`); }
+  for (const sn of sns) { const w = snOnTheWay(sn); if (w) throw E(onTheWayMsg(sn, w)); }
   const p = part(pn); const patch = {};
   if (!PARTS[pn] || p.name !== name) patch.name = name;
   if (price != null && price !== +p.price) patch.price = price;
@@ -2732,6 +2751,7 @@ function dispatchPlan(j, d) {
   if (avail.length) {
     const keys = (d.items || []).filter(k => avail.some(l => l.key === k));
     if (!keys.length) throw E('Pick the part(s) to send from the inventory list.');
+    for (const sn of typed) typedSnInStock(sn, j.pn, keys, avail.map(l => l.key));
     const plan = []; let left = need, bulkNeed = 0;
     for (const k of keys) { if (left <= 0) break; const l = avail.find(x => x.key === k); const n = Math.min(qtyOf(l), left); plan.push({ key: k, qty: n, loc: l.loc, sn: l.sn }); if (!l.sn) bulkNeed += n; left -= n; }
     const send = need - left;
@@ -2746,6 +2766,7 @@ function dispatchPlan(j, d) {
   }
   if (!typed.length) throw E('Enter the serial number of the part you are sending. A part can’t be sent without one.');
   if (typed.length > need) throw E(`You listed ${typed.length} serial numbers but only ${need} are approved.`);
+  for (const sn of typed) typedSnInStock(sn, j.pn);
   const send = typed.length;
   return { need, send, rest: need - send, plan: [], manual: true, sns: typed, typed, from };
 }
@@ -2814,6 +2835,7 @@ async function stockDispatch(id, d) {
   return jobStep(id, ['STOCK', 'REPL'], 'STOCK', async (j, me) => {
     const dv = deliveryOf(d, j.techName, true), p = dispatchPlan(j, d), refill = j.type === 'hubrep', dc = dv.delivery === 'drvcour', then = refill ? 'REPL_CONF' : 'DISPATCHED';
     let items, taken = null;
+    for (const sn of p.typed || []) { const dup = await snInStock(sn); if (dup && !(p.plan || []).some(x => x.key === (dup.key || dup.id))) throw E(`Serial number ${sn} is already in the inventory (${locName(dup.loc)}). Pick it from the list, or sort that out first.`); }
     if (p.manual) items = p.noSn ? [{ pn: normPN(j.pn), name: j.desc || partName(j.pn), sn: '', noSn: true, qty: p.send, from: p.from, cond: 'Not in inventory', price: +part(j.pn).price || 0 }]
       : p.sns.map(sn => ({ pn: normPN(j.pn), name: j.desc || partName(j.pn), sn, qty: 1, from: p.from, cond: 'Not in inventory', price: +part(j.pn).price || 0 }));
     else { taken = await takeMany(p.plan); items = assignSns(taken, p.typed); if (p.noSn) items = items.map(t => t.sn ? t : Object.assign({}, t, { noSn: true })); }
